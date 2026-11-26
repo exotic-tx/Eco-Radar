@@ -1,0 +1,4710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eco Radar — AI, Bluetooth & LoRa Environmental Telemetry</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    /* =========================================================================
+       1. HIGH-CONTRAST ECO RADAR DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --bg-base: #040c0a;
+      --bg-panel: #0b1a15;
+      --bg-panel-2: #122821;
+      --bg-input: #07120e;
+      --text-primary: #f4fffb;
+      --text-secondary: #b7d6cb;
+      --text-muted: #7da396;
+      --accent: #10b981;
+      --accent-bright: #34d399;
+      --ai-violet: #c4b5fd;
+      --sky: #38bdf8;
+      --amber: #fbbf24;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.16);
+      --border-strong: rgba(255, 255, 255, 0.28);
+      --border-accent: rgba(52, 211, 153, 0.48);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #103227, var(--bg-base) 62%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    /* Plain inline SVG icon helper */
+    .icon-svg {
+      width: 16px;
+      height: 16px;
+      display: inline-block;
+      vertical-align: -2px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-lg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* =========================================================================
+       2. TOP DANGEROUS WARNING BAR & TOASTS
+       ========================================================================= */
+    .danger-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 1200;
+      background: linear-gradient(90deg, #991b1b, #dc2626, #991b1b);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 12px 20px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 8px 28px rgba(220, 38, 38, 0.55);
+      animation: pulseBg 1.8s infinite;
+    }
+
+    .danger-bar.active {
+      display: flex;
+    }
+
+    @keyframes pulseBg {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.12); }
+    }
+
+    .danger-bar button {
+      background: rgba(15, 23, 42, 0.55);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .danger-bar button:hover {
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    .toast-box {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 1300;
+      max-width: 350px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast-item {
+      background: #0f261f;
+      color: var(--text-primary);
+      border: 1px solid var(--border-accent);
+      border-left: 4px solid var(--accent-bright);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    /* =========================================================================
+       2B. PRE-LOGIN INDIAN LANGUAGE PICKER SCREEN
+       ========================================================================= */
+    .lang-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lang-card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-accent);
+      border-radius: 22px;
+      padding: 30px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 11px;
+      margin: 18px 0 22px;
+    }
+
+    @media (max-width: 640px) {
+      .lang-wrapper {
+        padding: 14px;
+        align-items: flex-start;
+      }
+      .lang-card {
+        padding: 20px 16px;
+        border-radius: 18px;
+        margin-top: 6px;
+      }
+      .lang-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+      }
+    }
+
+    .lang-tile {
+      background: var(--bg-panel-2);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 13px 14px;
+      text-align: left;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.16s, background 0.16s, transform 0.12s;
+    }
+
+    .lang-tile:hover {
+      border-color: var(--accent-bright);
+      background: #16332a;
+    }
+
+    .lang-tile.selected {
+      border-color: var(--accent-bright);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(52, 211, 153, 0.12));
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45);
+    }
+
+    .lang-native {
+      display: block;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .lang-en {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .lang-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: transparent;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .lang-tile.selected .lang-check {
+      background: var(--accent-bright);
+      border-color: var(--accent-bright);
+      color: #021c14;
+    }
+
+    /* =========================================================================
+       3. RESPONSIVE PC vs MOBILE LOGIN / CREATE ACCOUNT SCREEN
+       ========================================================================= */
+    .auth-wrapper {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-split-container {
+      width: 100%;
+      max-width: 1020px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.95fr;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-accent);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    }
+
+    .auth-pc-showcase {
+      padding: 42px 38px;
+      background:
+        radial-gradient(circle at top left, rgba(16, 185, 129, 0.24), transparent 58%),
+        linear-gradient(160deg, #112d24 0%, #06110e 100%);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .showcase-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      width: fit-content;
+      margin-bottom: 18px;
+    }
+
+    .showcase-heading {
+      font-size: 1.95rem;
+      font-weight: 800;
+      line-height: 1.22;
+      margin-bottom: 14px;
+      color: var(--text-primary);
+    }
+
+    .showcase-copy {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      margin-bottom: 26px;
+    }
+
+    .hw-spec-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .hw-spec-box {
+      background: rgba(4, 12, 10, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 13px;
+    }
+
+    .hw-spec-box strong {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--accent-bright);
+      margin-bottom: 2px;
+    }
+
+    .hw-spec-box span {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .auth-card {
+      width: 100%;
+      padding: 34px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: var(--bg-panel);
+    }
+
+    .auth-logo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-bright), #059669);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #021c14;
+      flex-shrink: 0;
+    }
+
+    .auth-sub {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 850px) {
+      .auth-wrapper {
+        padding: 14px;
+        align-items: flex-start;
+      }
+      .auth-split-container {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+        border-radius: 18px;
+        margin-top: 8px;
+      }
+      .auth-pc-showcase {
+        display: none;
+      }
+      .auth-card {
+        padding: 22px 18px;
+      }
+      .auth-logo h2 {
+        font-size: 1.25rem;
+      }
+      .auth-sub {
+        font-size: 0.8rem;
+        margin-bottom: 14px;
+      }
+      .form-input {
+        padding: 10px 40px 10px 12px;
+        font-size: 0.88rem;
+      }
+      .btn-primary, .btn-demo {
+        padding: 11px;
+        font-size: 0.88rem;
+      }
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-panel-2);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+
+    .auth-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 9px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .auth-tab.active {
+      background: var(--accent-bright);
+      color: #021c14;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .form-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 11px 42px 11px 14px;
+      border-radius: 11px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    .form-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .form-input:focus {
+      border-color: var(--accent-bright);
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .eye-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .hint-text {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: 5px;
+    }
+
+    .error-msg {
+      background: rgba(220, 38, 38, 0.24);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      color: #fecaca;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent-bright);
+      color: #021c14;
+      border: none;
+      padding: 12px;
+      border-radius: 11px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.07);
+    }
+
+    .divider {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin: 16px 0 12px;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-demo {
+      width: 100%;
+      background: rgba(167, 139, 250, 0.2);
+      color: #ede9fe;
+      border: 1px solid rgba(196, 181, 253, 0.55);
+      padding: 11px;
+      border-radius: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.2s;
+    }
+
+    .btn-demo:hover {
+      background: rgba(167, 139, 250, 0.3);
+    }
+
+    .oauth-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .btn-oauth {
+      width: 100%;
+      background: var(--bg-panel-2);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .btn-oauth:hover {
+      border-color: var(--accent-bright);
+      background: #17332a;
+    }
+
+    .brand-logo-svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .switch-link {
+      text-align: center;
+      margin-top: 14px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+    }
+
+    .switch-link a {
+      color: var(--accent-bright);
+      text-decoration: underline;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       4. TOP HEADER & 3-LINE SLIDE-OUT NAVIGATION DRAWER
+       ========================================================================= */
+    .app-shell {
+      display: none;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 22px;
+      background: rgba(11, 26, 21, 0.96);
+      border-bottom: 1px solid var(--border-strong);
+      backdrop-filter: blur(10px);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hamburger {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--bg-panel-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .hamburger:hover {
+      border-color: var(--accent-bright);
+    }
+
+    .topbar-title h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .topbar-title span {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 680px) {
+      .topbar {
+        padding: 12px 14px;
+        gap: 10px;
+      }
+      .topbar-left {
+        width: 100%;
+        gap: 10px;
+      }
+      .hamburger {
+        width: 38px;
+        height: 38px;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+      }
+      .topbar-title h2 {
+        font-size: 1rem;
+      }
+      .topbar-title span {
+        font-size: 0.72rem;
+        display: block;
+        line-height: 1.35;
+      }
+      .topbar-right {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .topbar-right .device-select,
+      .topbar-right .btn-sm.danger-btn {
+        grid-column: span 2;
+      }
+      .topbar-right .device-select,
+      .topbar-right .bat-pill,
+      .topbar-right .pill,
+      .topbar-right .btn-sm {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+        font-size: 0.76rem;
+        padding: 8px 10px;
+      }
+    }
+
+    .device-select {
+      background: var(--bg-panel-2);
+      color: var(--text-primary);
+      border: 1px solid var(--border-accent);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      color: #a7f3d0;
+      border: 1px solid rgba(52, 211, 153, 0.55);
+    }
+
+    .bat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      color: #a7f3d0;
+      border: 1px solid rgba(52, 211, 153, 0.55);
+    }
+
+    .bat-pill.low {
+      background: rgba(220, 38, 38, 0.28);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.7);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-bright);
+      box-shadow: 0 0 8px var(--accent-bright);
+    }
+
+    .btn-sm {
+      background: var(--bg-panel-2);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-sm:hover {
+      border-color: var(--accent-bright);
+    }
+
+    .btn-sm.accent-btn {
+      background: var(--accent-bright);
+      color: #021c14;
+      border-color: var(--accent-bright);
+    }
+
+    .btn-sm.ble-btn {
+      background: rgba(56, 189, 248, 0.22);
+      color: #e0f2fe;
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+
+    .btn-sm.danger-btn {
+      border-color: rgba(248, 113, 113, 0.65);
+      color: #fecaca;
+      background: rgba(220, 38, 38, 0.24);
+    }
+
+    .btn-sm.danger-btn:hover {
+      background: rgba(220, 38, 38, 0.36);
+    }
+
+    /* 3-Line Slide-Out Drawer */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      z-index: 900;
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      left: -280px;
+      width: 268px;
+      height: 100vh;
+      background: #081410;
+      border-right: 1px solid var(--border-strong);
+      z-index: 950;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: left 0.25s ease;
+    }
+
+    .drawer.open {
+      left: 0;
+    }
+
+    .nav-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 12px 14px;
+      border-radius: 11px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-panel-2);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--bg-panel-2);
+      color: var(--text-primary);
+      border-left: 3px solid var(--accent-bright);
+    }
+
+    /* =========================================================================
+       5. DASHBOARD VIEWS, BUYER DEVICE PAIRING & TELEMETRY GRAPH
+       ========================================================================= */
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 22px;
+    }
+
+    @media (max-width: 680px) {
+      .container {
+        padding: 14px 12px 24px;
+      }
+      .grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .grid-2-even {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .card {
+        padding: 14px;
+        border-radius: 14px;
+      }
+      .card-label {
+        font-size: 0.76rem;
+      }
+      .card-value {
+        font-size: 1.45rem;
+        margin: 6px 0;
+      }
+      .status-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 8px 0;
+        font-size: 0.82rem;
+      }
+      .metric-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .metric-tab-btn {
+        text-align: center;
+        padding: 8px 10px;
+        font-size: 0.78rem;
+      }
+      .canvas-wrap {
+        height: 250px;
+      }
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 900px) {
+      .grid-4 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+    }
+
+    .grid-2-even {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-label {
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .card-value {
+      font-size: 1.95rem;
+      font-weight: 800;
+      margin: 10px 0 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .card-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.22);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      font-weight: 700;
+    }
+
+    .badge.good {
+      background: rgba(16, 185, 129, 0.24);
+      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.6);
+    }
+
+    .badge.danger {
+      background: rgba(220, 38, 38, 0.3);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.75);
+    }
+
+    .badge.ai {
+      background: rgba(167, 139, 250, 0.24);
+      color: #ede9fe;
+      border-color: rgba(196, 181, 253, 0.6);
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--text-primary);
+    }
+
+    .status-row:last-child {
+      border-bottom: none;
+    }
+
+    .pair-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .pair-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .weather-search-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .weather-search-row .inline-input {
+      flex: 1 1 210px;
+    }
+
+    .weather-results-list {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      background: var(--bg-input);
+      border: 1px solid var(--border-accent);
+      border-radius: 11px;
+      padding: 8px;
+    }
+
+    .weather-results-list.open {
+      display: flex;
+    }
+
+    .weather-result-item {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-panel-2);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .weather-result-item:hover,
+    .weather-result-item.active {
+      border-color: var(--accent-bright);
+      background: #17352b;
+    }
+
+    @media (max-width: 680px) {
+      .pair-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+      }
+      .pair-actions {
+        width: 100%;
+      }
+      .pair-actions button {
+        flex: 1;
+        padding: 9px 10px;
+      }
+    }
+
+    .inline-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .inline-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .inline-input:focus {
+      border-color: var(--accent-bright);
+    }
+
+    .metric-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .metric-tab-btn {
+      background: var(--bg-panel-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .metric-tab-btn.active {
+      background: rgba(16, 185, 129, 0.25);
+      border-color: var(--accent-bright);
+      color: #ecfdf5;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 315px;
+      background: #050f19;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      margin-top: 14px;
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: pan-y;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .crosshair-callout {
+      position: absolute;
+      display: none;
+      pointer-events: none;
+      z-index: 15;
+      background: rgba(7, 20, 32, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.76rem;
+      color: var(--text-primary);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+      white-space: nowrap;
+    }
+
+    .serial-log {
+      background: #030907;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 14px;
+      height: 220px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      color: #a7f3d0;
+      margin-top: 12px;
+      line-height: 1.5;
+    }
+
+    .threshold-box {
+      margin-top: 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .threshold-item {
+      margin-bottom: 14px;
+    }
+
+    .threshold-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .threshold-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-bright);
+      cursor: pointer;
+    }
+
+    .guide-step {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .guide-step:last-child {
+      border-bottom: none;
+    }
+
+    .guide-step strong {
+      color: var(--text-primary);
+    }
+
+    /* =========================================================================
+       6. GOOGLE ACCOUNT & DATA SHARING POP-UP MODAL
+       ========================================================================= */
+    .g-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 1400;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .g-modal-backdrop.open {
+      display: flex;
+    }
+
+    .g-modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #0d1f19;
+      border: 1px solid var(--border-accent);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .g-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: #032219;
+      background: linear-gradient(135deg, #34d399, #38bdf8);
+      flex-shrink: 0;
+    }
+
+    .g-shared-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .g-consent-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0 12px;
+    }
+
+    .g-scope-list {
+      list-style: none;
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Reusable Plain SVG Icon Library -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="ico-menu" viewBox="0 0 24 24">
+      <line x1="3" y1="6" x2="21" y2="6" />
+      <line x1="3" y1="12" x2="21" y2="12" />
+      <line x1="3" y1="18" x2="21" y2="18" />
+    </symbol>
+    <symbol id="ico-home" viewBox="0 0 24 24">
+      <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+    </symbol>
+    <symbol id="ico-graph" viewBox="0 0 24 24">
+      <polyline points="3 17 9 11 13 15 21 7" />
+      <polyline points="15 7 21 7 21 13" />
+    </symbol>
+    <symbol id="ico-cloud" viewBox="0 0 24 24">
+      <path d="M17.5 19H7a4.5 4.5 0 0 1-.8-8.93A6 6 0 0 1 17.8 8.5 4 4 0 0 1 17.5 19z" />
+    </symbol>
+    <symbol id="ico-cpu" viewBox="0 0 24 24">
+      <rect x="7" y="7" width="10" height="10" rx="2" />
+      <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
+    </symbol>
+    <symbol id="ico-help" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2.2-2.5 4.5" />
+      <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="ico-temp" viewBox="0 0 24 24">
+      <path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z" />
+    </symbol>
+    <symbol id="ico-drop" viewBox="0 0 24 24">
+      <path d="M12 3.5C7.5 9 6 12.2 6 15a6 6 0 0 0 12 0c0-2.8-1.5-6-6-11.5z" />
+    </symbol>
+    <symbol id="ico-gauge" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 12l4.5-4.5" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="ico-wind" viewBox="0 0 24 24">
+      <path d="M4 9h11a2.5 2.5 0 1 0-2.5-2.5" />
+      <path d="M3 14h15a2.5 2.5 0 1 1-2.5 2.5" />
+      <path d="M6 18.5h6" />
+    </symbol>
+    <symbol id="ico-aqi" viewBox="0 0 24 24">
+      <path d="M12 3C7.5 8 6 11.5 6 14.5a6 6 0 0 0 12 0C18 11.5 16.5 8 12 3z" />
+      <path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5" />
+    </symbol>
+    <symbol id="ico-battery" viewBox="0 0 24 24">
+      <rect x="2" y="7" width="18" height="10" rx="2" />
+      <line x1="22" y1="10" x2="22" y2="14" />
+      <line x1="6" y1="11" x2="12" y2="11" />
+    </symbol>
+    <symbol id="ico-ble" viewBox="0 0 24 24">
+      <polyline points="6.5 6.5 17.5 17.5 12 22 12 2 17.5 6.5 6.5 17.5" />
+    </symbol>
+    <symbol id="ico-link" viewBox="0 0 24 24">
+      <path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.15 1.15" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.15-1.15" />
+    </symbol>
+    <symbol id="ico-alert" viewBox="0 0 24 24">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="ico-eye" viewBox="0 0 24 24">
+      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+      <circle cx="12" cy="12" r="3" />
+    </symbol>
+    <symbol id="ico-logout" viewBox="0 0 24 24">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </symbol>
+    <symbol id="ico-bolt" viewBox="0 0 24 24">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </symbol>
+    <symbol id="ico-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20a8 8 0 0 1 16 0" />
+    </symbol>
+    <symbol id="ico-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <line x1="3" y1="12" x2="21" y2="12" />
+      <path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18" />
+    </symbol>
+  </svg>
+
+  <!-- Sticky Danger Alert Banner -->
+  <div class="danger-bar" id="dangerBar">
+    <span id="dangerText" style="display:inline-flex;align-items:center;gap:8px;">
+      <svg class="icon-svg icon-lg"><use href="#ico-alert" /></svg>
+      HAZARD ALERT: Sensor reading exceeded safety threshold!
+    </span>
+    <button type="button" id="ackAlertBtn" onclick="acknowledgeAlert()">Acknowledge Alert</button>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-box" id="toastBox"></div>
+
+  <!-- =======================================================================
+       STEP 0: INDIAN LANGUAGE PICKER SCREEN (BEFORE LOGIN)
+       ======================================================================= -->
+  <div class="lang-wrapper" id="languageScreen">
+    <div class="lang-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="logo-badge">ER</div>
+          <div>
+            <h2 style="font-size:1.25rem;font-weight:800;">Eco Radar</h2>
+            <div style="font-size:0.78rem;color:var(--text-secondary);">Indian Regional Language Setup</div>
+          </div>
+        </div>
+        <span class="badge good" id="selectedLangBadge">Selected: English</span>
+      </div>
+
+      <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:6px;">
+        Choose your preferred Indian language. The entire app after login will use your selected language (keeping English for technical units &amp; labels where natural).
+      </p>
+
+      <div class="lang-grid" id="indianLanguageGrid">
+        <button type="button" class="lang-tile selected" data-lang="en" onclick="selectIndianLanguage('en')">
+          <div>
+            <span class="lang-native">English</span>
+            <span class="lang-en">India (Default)</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="hi" onclick="selectIndianLanguage('hi')">
+          <div>
+            <span class="lang-native">हिन्दी</span>
+            <span class="lang-en">Hindi</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="mr" onclick="selectIndianLanguage('mr')">
+          <div>
+            <span class="lang-native">मराठी</span>
+            <span class="lang-en">Marathi</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="gu" onclick="selectIndianLanguage('gu')">
+          <div>
+            <span class="lang-native">ગુજરાતી</span>
+            <span class="lang-en">Gujarati</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="ta" onclick="selectIndianLanguage('ta')">
+          <div>
+            <span class="lang-native">தமிழ்</span>
+            <span class="lang-en">Tamil</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="te" onclick="selectIndianLanguage('te')">
+          <div>
+            <span class="lang-native">తెలుగు</span>
+            <span class="lang-en">Telugu</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="kn" onclick="selectIndianLanguage('kn')">
+          <div>
+            <span class="lang-native">ಕನ್ನಡ</span>
+            <span class="lang-en">Kannada</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="ml" onclick="selectIndianLanguage('ml')">
+          <div>
+            <span class="lang-native">മലയാളം</span>
+            <span class="lang-en">Malayalam</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="bn" onclick="selectIndianLanguage('bn')">
+          <div>
+            <span class="lang-native">বাংলা</span>
+            <span class="lang-en">Bengali</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="pa" onclick="selectIndianLanguage('pa')">
+          <div>
+            <span class="lang-native">ਪੰਜਾਬੀ</span>
+            <span class="lang-en">Punjabi</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="or" onclick="selectIndianLanguage('or')">
+          <div>
+            <span class="lang-native">ଓଡ଼ିଆ</span>
+            <span class="lang-en">Odia</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="as" onclick="selectIndianLanguage('as')">
+          <div>
+            <span class="lang-native">অসমীয়া</span>
+            <span class="lang-en">Assamese</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+
+        <button type="button" class="lang-tile" data-lang="ur" onclick="selectIndianLanguage('ur')">
+          <div>
+            <span class="lang-native">اردو</span>
+            <span class="lang-en">Urdu</span>
+          </div>
+          <span class="lang-check">✓</span>
+        </button>
+      </div>
+
+      <button type="button" class="btn-primary" id="langContinueBtn" onclick="confirmLanguageSelection()">
+        Continue to Login
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       LOGIN / CREATE ACCOUNT SCREEN
+       ======================================================================= -->
+  <div class="auth-wrapper" id="authScreen">
+    <div class="auth-split-container">
+      <div class="auth-pc-showcase">
+        <div>
+          <div class="showcase-tag">
+            <svg class="icon-svg"><use href="#ico-cpu" /></svg>
+            ECO RADAR TELEMETRY SYSTEM
+          </div>
+          <h1 class="showcase-heading" id="showcaseHeadingText">Environmental Intelligence &amp; Hazard Monitoring</h1>
+          <p class="showcase-copy" id="showcaseCopyText">
+            Monitor live temperature, humidity, barometric pressure, VOC gas resistance, AQI,
+            and AI multi-step forecasts over Bluetooth Low Energy, USB Serial, or field nodes.
+          </p>
+        </div>
+
+        <div class="hw-spec-cards">
+          <div class="hw-spec-box">
+            <strong>BME68X Sensor</strong>
+            <span>I2C SDI: GPIO 8 / SCK: GPIO 9</span>
+          </div>
+          <div class="hw-spec-box">
+            <strong>433 MHz LoRa</strong>
+            <span>E22 UART RX: GPIO 2 / TX: GPIO 1</span>
+          </div>
+          <div class="hw-spec-box">
+            <strong>AI Forecast</strong>
+            <span>+5m, +15m, +30m Trend Engine</span>
+          </div>
+          <div class="hw-spec-box">
+            <strong>Threshold Alerts</strong>
+            <span>Temp, VOC Gas &amp; Humidity Limits</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-logo">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="logo-badge">ER</div>
+            <h2>Eco Radar</h2>
+          </div>
+          <button type="button" class="btn-sm" onclick="openLanguageScreen()" title="Change Indian Language">
+            <svg class="icon-svg"><use href="#ico-globe" /></svg>
+            <span id="authLangPillText">English</span>
+          </button>
+        </div>
+        <p class="auth-sub" id="authSubtitleText">Sign in or create an account to access live environmental telemetry.</p>
+
+        <div class="auth-tabs" style="display:none;">
+          <button type="button" class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Log In</button>
+          <button type="button" class="auth-tab" id="tabSignup" onclick="switchAuthTab('signup')">Create Account</button>
+        </div>
+
+        <div class="error-msg" id="authError"></div>
+
+        <form id="authForm" onsubmit="handleAuthSubmit(event)">
+          <div class="form-group" id="signupNameGroup" style="display:none;">
+            <label for="authName" id="authNameLabel">Full Name</label>
+            <div class="input-wrap">
+              <input
+                type="text"
+                id="authName"
+                class="form-input"
+                placeholder="Enter your full name"
+                autocomplete="name"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="authEmail" id="authEmailLabel">Email Address</label>
+            <div class="input-wrap">
+              <input
+                type="email"
+                id="authEmail"
+                class="form-input"
+                placeholder="operator@ecoradar.io"
+                autocomplete="email"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="authPassword" id="authPasswordLabel">Password</label>
+            <div class="input-wrap">
+              <input
+                type="password"
+                id="authPassword"
+                class="form-input"
+                placeholder="Enter password"
+                autocomplete="current-password"
+              />
+              <button
+                type="button"
+                class="eye-btn"
+                aria-label="Toggle password visibility"
+                onclick="togglePasswordVisibility()"
+              >
+                <svg class="icon-svg"><use href="#ico-eye" /></svg>
+              </button>
+            </div>
+            <div class="hint-text" id="authPasswordHint" style="display:none;">Minimum 8 characters required to create an account.</div>
+          </div>
+
+          <button type="submit" class="btn-primary" id="authSubmitBtn">Login</button>
+        </form>
+
+        <div class="oauth-grid">
+          <div id="gisOfficialButtonWrap" style="display:none;justify-content:center;width:100%;"></div>
+          <button type="button" class="btn-oauth" id="continueGoogleBtn" onclick="continueWithProvider('Google')">
+            <!-- Official Google G Brand Logo -->
+            <svg class="brand-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.78-.07-1.53-.2-2.25H12v4.26h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.69z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A11.99 11.99 0 0 0 12 24z" />
+              <path fill="#FBBC05" d="M5.29 14.28A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.56.38-2.28V6.62H1.29A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l4-3.1z" />
+              <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A11.99 11.99 0 0 0 1.29 6.62l4 3.1c.94-2.84 3.59-4.95 6.71-4.95z" />
+            </svg>
+            <span id="googleOAuthLabel">Continue with Google</span>
+          </button>
+          <button type="button" class="btn-oauth" onclick="continueWithProvider('GitHub')">
+            <!-- Official GitHub Mark Logo -->
+            <svg class="brand-logo-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+            </svg>
+            <span id="githubOAuthLabel">Continue with GitHub</span>
+          </button>
+          <button type="button" class="btn-oauth" onclick="continueWithProvider('Apple')">
+            <!-- Official Apple Logo -->
+            <svg class="brand-logo-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.87-1.01 2.98 1.07.08 2.16-.54 2.83-1.36z" />
+            </svg>
+            <span id="appleOAuthLabel">Continue with Apple</span>
+          </button>
+        </div>
+
+        <div class="switch-link" id="authSwitchLink">
+          Don't have an account? <a onclick="switchAuthTab('signup')">Create Account</a>
+        </div>
+
+        <div class="divider" id="demoDividerText">— OR FOR LIVE PRESENTATION —</div>
+        <button type="button" class="btn-demo" onclick="startJudgeDemo()">
+          <svg class="icon-svg" style="color:var(--amber);"><use href="#ico-bolt" /></svg>
+          <span id="judgeDemoBtnText">Quick Judge Demo (1-Click Access)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MAIN APPLICATION SHELL
+       ======================================================================= -->
+  <div class="app-shell" id="appShell">
+    <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer(false)"></div>
+
+    <!-- Left 3-Line Slide-Out Drawer -->
+    <aside class="drawer" id="navDrawer">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <div class="logo-badge" style="width:32px;height:32px;font-size:0.85rem;">ER</div>
+            <div>
+              <div style="font-weight:800;font-size:0.95rem;">Eco Radar</div>
+              <div id="drawerUserLabel" style="font-size:0.74rem;color:var(--text-secondary);">Operator</div>
+            </div>
+          </div>
+          <button type="button" class="btn-sm" id="drawerCloseBtn" onclick="toggleDrawer(false)">Close</button>
+        </div>
+
+        <button type="button" class="nav-item active" data-view="home" onclick="navigateTo('home')">
+          <svg class="icon-svg"><use href="#ico-home" /></svg>
+          <span id="navHomeText">Home &amp; Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-view="realtime" onclick="navigateTo('realtime')">
+          <svg class="icon-svg"><use href="#ico-graph" /></svg>
+          <span id="navRealtimeText">Real-Time Graph</span>
+        </button>
+        <button type="button" class="nav-item" data-view="weather" onclick="navigateTo('weather')">
+          <svg class="icon-svg"><use href="#ico-cloud" /></svg>
+          <span id="navWeatherText">Weather Conditions</span>
+        </button>
+        <button type="button" class="nav-item" data-view="hardware" onclick="navigateTo('hardware')">
+          <svg class="icon-svg"><use href="#ico-cpu" /></svg>
+          <span id="navHardwareText">Hardware Reader</span>
+        </button>
+        <button type="button" class="nav-item" data-view="help" onclick="navigateTo('help')">
+          <svg class="icon-svg"><use href="#ico-help" /></svg>
+          <span id="navHelpText">Help &amp; Guide</span>
+        </button>
+        <button type="button" class="nav-item" data-view="profile" onclick="navigateTo('profile')">
+          <svg class="icon-svg"><use href="#ico-user" /></svg>
+          <span id="navProfileText">Profile</span>
+        </button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn-sm" style="width:100%;justify-content:center;" onclick="openLanguageScreen()">
+          <svg class="icon-svg"><use href="#ico-globe" /></svg>
+          <span id="drawerLangBtnText">Language: English</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="hamburger" aria-label="Open menu" onclick="toggleDrawer()">
+          <svg class="icon-svg icon-lg"><use href="#ico-menu" /></svg>
+        </button>
+        <div class="topbar-title">
+          <h2 id="headerViewTitle">Home &amp; Overview</h2>
+          <span>ESP32-S3 • BME68X (SDI:8, SCK:9) • Node: <strong id="headerNodeId" style="color:var(--accent-bright);">ER-NODE-101</strong></span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <select id="nodeSelector" class="device-select" onchange="switchNode(this.value)">
+          <option value="ER-NODE-101">ER-NODE-101</option>
+          <option value="ER-NODE-102">ER-NODE-102</option>
+        </select>
+
+        <span class="bat-pill" id="headerBatteryPill">
+          <svg class="icon-svg"><use href="#ico-battery" /></svg>
+          <span id="headerBatteryText">--%</span>
+        </span>
+
+        <button type="button" class="btn-sm ble-btn" onclick="simulateBleConnect()">
+          <svg class="icon-svg"><use href="#ico-ble" /></svg>
+          <span id="bleConnectBtnText">1-Tap Bluetooth</span>
+        </button>
+
+        <span class="pill" id="headerModePill" style="background:rgba(251,191,36,0.18);color:#fde68a;border-color:rgba(251,191,36,0.5);">
+          <span class="dot" id="headerModeDot" style="background:var(--amber);box-shadow:0 0 8px var(--amber);"></span>
+          <span id="headerModeText">Connect BLE + Location</span>
+        </span>
+
+        <button type="button" class="btn-sm danger-btn" onclick="triggerHazardSimulation()">
+          <svg class="icon-svg"><use href="#ico-alert" /></svg>
+          <span id="simHazardBtnText">Simulate Hazard</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- =====================================================================
+           VIEW 1: HOME & OVERVIEW
+           ===================================================================== -->
+      <section class="view-section active" id="view-home">
+        <!-- Connection Required Banner -->
+        <div class="card" id="connectionRequiredBanner" style="margin-bottom:16px;border-color:rgba(251,191,36,0.55);background:linear-gradient(135deg, rgba(251,191,36,0.12), var(--bg-panel));">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div>
+              <div style="font-weight:800;font-size:0.96rem;color:#fde68a;display:flex;align-items:center;gap:8px;">
+                <svg class="icon-svg"><use href="#ico-alert" /></svg>
+                <span id="connBannerTitle">Connect Bluetooth &amp; Allow Location First</span>
+              </div>
+              <div id="connectionChecklistText" style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;">
+                Telemetry data will only appear once both <strong>1-Tap Bluetooth</strong> and <strong>Location Permission</strong> are connected.
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm ble-btn" id="bannerBleBtn" onclick="simulateBleConnect()">1. Connect Bluetooth</button>
+              <button type="button" class="btn-sm accent-btn" id="bannerLocBtn" onclick="requestUserLocationAndTelemetry()">2. Allow Location</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Linked / Google Shared Account Profile Banner -->
+        <div class="card" id="googleProfileCard" style="margin-bottom:16px;display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="g-avatar" id="sharedUserAvatar">ER</div>
+              <div>
+                <div style="font-weight:800;font-size:0.95rem;" id="sharedUserName">Operator</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);" id="sharedUserEmail">operator@ecoradar.io</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge good" id="sharedProviderBadge">Account Linked</span>
+              <button type="button" class="btn-sm" id="switchGoogleAccBtn" onclick="openGoogleAccountModal()">Switch Google Account</button>
+            </div>
+          </div>
+          <div class="g-shared-box" id="sharedScopeDetails">
+            Shared Profile Data: Name, Email Address, Locale &amp; Profile Badge synced to Eco Radar session.
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card">
+            <div class="card-top">
+              <span class="card-label">
+                <svg class="icon-svg" style="color:var(--sky);"><use href="#ico-temp" /></svg>
+                <span id="lblTemp">Temperature</span>
+              </span>
+              <span class="badge" id="tempBadge">Locked</span>
+            </div>
+            <div class="card-value" id="homeTemp" style="color:var(--sky);">-- °C</div>
+            <div class="card-sub" id="tempSubText">Connect Bluetooth &amp; Location first</div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="card-label">
+                <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-drop" /></svg>
+                <span id="lblHum">Humidity</span>
+              </span>
+              <span class="badge" id="humBadge">Locked</span>
+            </div>
+            <div class="card-value" id="homeHum" style="color:var(--accent-bright);">-- %</div>
+            <div class="card-sub" id="humSubLimit">Connect Bluetooth &amp; Location first</div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="card-label">
+                <svg class="icon-svg" style="color:var(--amber);"><use href="#ico-gauge" /></svg>
+                <span id="lblPres">Pressure</span>
+              </span>
+              <span class="badge" id="presBadge">Locked</span>
+            </div>
+            <div class="card-value" id="homePres" style="color:var(--amber);">-- hPa</div>
+            <div class="card-sub" id="presSubText">Connect Bluetooth &amp; Location first</div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="card-label">
+                <svg class="icon-svg" style="color:var(--ai-violet);"><use href="#ico-wind" /></svg>
+                <span id="lblGas">VOC Gas</span>
+              </span>
+              <span class="badge" id="gasBadge">Locked</span>
+            </div>
+            <div class="card-value" id="homeGas" style="color:var(--ai-violet);">-- kΩ</div>
+            <div class="card-sub" id="gasSubText">Connect Bluetooth &amp; Location first</div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="card-label">
+                <svg class="icon-svg" style="color:#6ee7b7;"><use href="#ico-aqi" /></svg>
+                <span id="lblAqi">Air Quality Index (AQI)</span>
+              </span>
+              <span class="badge" id="aqiBadge">Locked</span>
+            </div>
+            <div class="card-value" id="homeAqi" style="color:#6ee7b7;">--</div>
+            <div class="card-sub" id="aqiSubSource">Connect Bluetooth &amp; Location first</div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="card-label">
+                <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-battery" /></svg>
+                <span id="lblBat">Node Battery</span>
+              </span>
+              <span class="badge" id="batBadge">Locked</span>
+            </div>
+            <div class="card-value" id="homeBat" style="color:var(--accent-bright);">-- %</div>
+            <div class="card-sub" id="batSubText">Connect Bluetooth &amp; Location first</div>
+          </div>
+        </div>
+
+        <div class="grid-2-even">
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-link" /></svg>
+                  <span id="lblPairNode">Pair Your Eco Radar Node</span>
+                </span>
+                <span class="badge ai" id="badgeNodeSetup">Node Setup</span>
+              </div>
+              <p class="card-sub" id="pairNodeDesc" style="margin-top:8px;">
+                Enter the Device ID and Pairing PIN for your unit to switch or link nodes.
+              </p>
+
+              <div class="pair-grid">
+                <input
+                  type="text"
+                  id="pairDeviceInput"
+                  class="inline-input"
+                  placeholder="Device ID (e.g. ER-NODE-103)"
+                />
+                <input
+                  type="text"
+                  id="pairPinInput"
+                  class="inline-input"
+                  placeholder="Pairing PIN (e.g. 4829)"
+                />
+                <div class="pair-actions">
+                  <button type="button" class="btn-sm accent-btn" id="linkNodeBtn" onclick="linkNewNode()">Link</button>
+                </div>
+              </div>
+            </div>
+            <div class="card-sub" id="pairStatusMsg" style="margin-top:12px;">Active Node: ER-NODE-101</div>
+          </div>
+
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--sky);"><use href="#ico-cpu" /></svg>
+                  <span id="lblNodeStatus">Field Node &amp; Link Status</span>
+                </span>
+                <span class="badge" id="nodeOnlineBadge">Waiting</span>
+              </div>
+
+              <div style="margin-top:10px;">
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblSensorBus">Sensor Bus (BME68X)</span>
+                  <strong id="sensorBusStatus">Connect Bluetooth &amp; Location first</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblLoraTx">LoRa Transceiver (E22)</span>
+                  <strong>433 MHz Ready (RX: 2 / TX: 1)</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblLastPacket">Last Telemetry Packet</span>
+                  <strong id="lastPacketTime">Waiting for Connection</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 2: REAL-TIME GRAPH & AI FORECAST
+           ===================================================================== -->
+      <section class="view-section" id="view-realtime">
+        <div class="card">
+          <div>
+            <div class="card-top">
+              <div>
+                <span class="card-label" style="font-size:1rem;">
+                  <svg class="icon-svg" style="color:var(--sky);"><use href="#ico-graph" /></svg>
+                  <span id="lblGraphTitle">Real-Time Sensor Telemetry &amp; AI Forecast</span>
+                </span>
+                <div class="card-sub" id="lblGraphSub">Actual readings (solid sky blue) + AI prediction (+5m, +15m, +30m dashed violet) • Hover/touch to inspect near point</div>
+              </div>
+              <span class="badge good" id="badgeLiveStream">Live Stream</span>
+            </div>
+
+            <div class="metric-tabs" id="metricTabs">
+              <button type="button" class="metric-tab-btn active" id="tabMetricTemp" data-metric="temp" onclick="selectGraphMetric('temp', this)">Temperature (°C)</button>
+              <button type="button" class="metric-tab-btn" id="tabMetricHum" data-metric="hum" onclick="selectGraphMetric('hum', this)">Humidity (%)</button>
+              <button type="button" class="metric-tab-btn" id="tabMetricPres" data-metric="pres" onclick="selectGraphMetric('pres', this)">Pressure (hPa)</button>
+              <button type="button" class="metric-tab-btn" id="tabMetricGas" data-metric="gas" onclick="selectGraphMetric('gas', this)">VOC Gas (kΩ)</button>
+              <button type="button" class="metric-tab-btn" id="tabMetricAqi" data-metric="aqi" onclick="selectGraphMetric('aqi', this)">Air Quality (AQI)</button>
+            </div>
+
+            <div class="canvas-wrap" id="graphContainer">
+              <canvas id="telemetryCanvas"></canvas>
+              <div class="crosshair-callout" id="crosshairCallout"></div>
+              <div id="graphEmptyOverlay" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,15,25,0.92);padding:20px;text-align:center;z-index:10;">
+                <svg class="icon-svg icon-lg" style="color:var(--sky);margin-bottom:8px;"><use href="#ico-ble" /></svg>
+                <div id="lblGraphLockedTitle" style="font-weight:800;font-size:0.98rem;color:var(--text-primary);">Real-Time Graph Locked</div>
+                <div id="graphLockReasonText" style="font-size:0.82rem;color:var(--text-secondary);max-width:340px;margin:6px 0 14px;">
+                  Please complete both <strong>Bluetooth Connection</strong> and <strong>Location Permission</strong> first to view live telemetry.
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                  <button type="button" class="btn-sm ble-btn" id="graphBleBtn" onclick="simulateBleConnect()">1. Connect Bluetooth</button>
+                  <button type="button" class="btn-sm accent-btn" id="graphLocBtn" onclick="requestUserLocationAndTelemetry()">2. Allow Location</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-sub" id="forecastSummaryLine" style="margin-top:12px;">
+            Forecast: Connect Bluetooth &amp; Location first
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 3: WEATHER CONDITIONS
+           ===================================================================== -->
+      <section class="view-section" id="view-weather">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div>
+              <span class="card-label" style="font-size:0.98rem;">
+                <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-link" /></svg>
+                <span id="lblWeatherFeedTitle">Location-Based Weather, Rain &amp; Government AQI Feed</span>
+              </span>
+              <div class="card-sub" id="locationFeedStatus">
+                Location permission required to load local weather, rain &amp; station AQI.
+              </div>
+            </div>
+            <button type="button" class="btn-sm accent-btn" id="requestLocationBtn" onclick="requestUserLocationAndTelemetry()">
+              Allow Location &amp; Sync AQI/Weather
+            </button>
+          </div>
+          <div class="weather-search-row">
+            <input
+              type="text"
+              id="weatherCitySearchInput"
+              class="inline-input"
+              placeholder="Search any village, town, city, PIN code or country worldwide..."
+              onkeydown="if(event.key==='Enter'){event.preventDefault();searchLocationWeather();}"
+            />
+            <button type="button" class="btn-sm ble-btn" id="searchLocationBtn" onclick="searchLocationWeather()">
+              Search Location
+            </button>
+          </div>
+          <div class="weather-results-list" id="weatherSearchResults"></div>
+        </div>
+
+        <div class="grid-2-even">
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--sky);"><use href="#ico-cloud" /></svg>
+                  <span id="lblAtmosTitle">Atmospheric &amp; Rain Outlook</span>
+                </span>
+                <span class="badge" id="weatherSourceBadge">Awaiting Location</span>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblDetectedLoc">Detected Location</span>
+                  <strong id="weatherLocationVal">Permission Pending</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblDewPoint">Calculated Dew Point</span>
+                  <strong id="dewPointVal">-- (Connect Bluetooth &amp; Location first)</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblRainProb">Rain Probability</span>
+                  <strong id="rainProbVal">-- (Connect Bluetooth &amp; Location first)</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblRainEta">Rain ETA</span>
+                  <strong id="rainEtaValue">Connect Bluetooth &amp; Location first</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--ai-violet);"><use href="#ico-wind" /></svg>
+                  <span id="lblAirCompTitle">Air Composition Breakdown</span>
+                </span>
+                <span class="badge ai" id="aqiSourceBadge">Awaiting Location</span>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblGovAqi">Government / Station AQI</span>
+                  <strong id="govAqiStationVal" style="color:#6ee7b7;">-- (Connect Bluetooth &amp; Location first)</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblCleanAir">Clean Ambient Air</span>
+                  <strong id="gasCleanPct" style="color:var(--accent-bright);">-- (Connect Bluetooth &amp; Location first)</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblTraceVoc">Trace VOCs</span>
+                  <strong id="gasVocPct" style="color:var(--sky);">-- (Connect Bluetooth &amp; Location first)</strong>
+                </div>
+                <div class="status-row">
+                  <span style="color:var(--text-secondary);" id="lblSmokeIdx">Smoke / Hazard Index</span>
+                  <strong id="gasSmokePct" style="color:var(--amber);">-- (Connect Bluetooth &amp; Location first)</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="weatherSourcesFooter" style="margin-top:8px;padding:6px 4px;font-size:0.72rem;color:var(--text-muted);text-align:center;line-height:1.45;">
+          Sources: Open-Meteo (Weather &amp; Rain Forecast) • OpenAQ &amp; Open-Meteo AQ (Government / Station AQI) • OpenStreetMap Nominatim (Global Village &amp; City Geocoding) • BME68X Sensor
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 4: HARDWARE READER & THRESHOLD SLIDERS
+           ===================================================================== -->
+      <section class="view-section" id="view-hardware">
+        <div class="grid-2-even">
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-cpu" /></svg>
+                  <span id="lblSerialTitle">Serial &amp; Stream Monitor</span>
+                </span>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="btn-sm" id="btnToggleSim" onclick="toggleSimulation()">Pause / Resume</button>
+                  <button type="button" class="btn-sm" id="btnClearLog" onclick="clearSerialLog()">Clear</button>
+                </div>
+              </div>
+
+              <div class="serial-log" id="serialLogBox"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--amber);"><use href="#ico-alert" /></svg>
+                  <span id="lblThresholdsTitle">Safety Alert Thresholds</span>
+                </span>
+                <span class="badge" id="badgeLiveLimits">Live Limits</span>
+              </div>
+
+              <div class="threshold-box">
+                <div class="threshold-item">
+                  <div class="threshold-header">
+                    <span id="lblMaxTemp">Max Safe Temperature</span>
+                    <strong id="maxTempLabel">35 °C</strong>
+                  </div>
+                  <input type="range" id="maxTempSlider" min="25" max="50" value="35" oninput="updateThresholds()" />
+                </div>
+
+                <div class="threshold-item">
+                  <div class="threshold-header">
+                    <span id="lblMinGas">Min Safe VOC Gas Resistance</span>
+                    <strong id="minGasLabel">80 kΩ</strong>
+                  </div>
+                  <input type="range" id="minGasSlider" min="20" max="200" value="80" oninput="updateThresholds()" />
+                </div>
+
+                <div class="threshold-item">
+                  <div class="threshold-header">
+                    <span id="lblMaxHum">Max Safe Humidity</span>
+                    <strong id="maxHumLabel">80 %</strong>
+                  </div>
+                  <input type="range" id="maxHumSlider" min="40" max="95" value="80" oninput="updateThresholds()" />
+                </div>
+
+                <div class="threshold-item">
+                  <div class="threshold-header">
+                    <span id="lblMaxAqi">Max Safe AQI</span>
+                    <strong id="maxAqiLabel">100</strong>
+                  </div>
+                  <input type="range" id="maxAqiSlider" min="25" max="500" value="100" oninput="updateThresholds()" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 5: HELP & GUIDE
+           ===================================================================== -->
+      <section class="view-section" id="view-help">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-label" style="font-size:1rem;">
+              <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-help" /></svg>
+              <span id="lblHelpGuideTitle">Eco Radar Hardware &amp; Telemetry Guide</span>
+            </span>
+            <span class="badge good" id="badgeQuickRef">Quick Reference</span>
+          </div>
+          <div style="margin-top:10px;">
+            <div class="guide-step" id="helpStep1"><strong>1. BME68X Sensor Wiring:</strong> Connect I2C SDI to GPIO 8 and SCK to GPIO 9 on ESP32-S3.</div>
+            <div class="guide-step" id="helpStep2"><strong>2. 433 MHz LoRa Link:</strong> Connect E22 UART RX to GPIO 2 and TX to GPIO 1 with antenna attached.</div>
+            <div class="guide-step" id="helpStep3"><strong>3. 1-Tap Bluetooth:</strong> Connect your BLE telemetry node first so real-time sensor readings unlock.</div>
+            <div class="guide-step" id="helpStep4"><strong>4. Location &amp; Village/City Search:</strong> Allow GPS or search any village, town, city, or PIN code worldwide in Weather Conditions.</div>
+            <div class="guide-step" id="helpStep5"><strong>5. Hazard Thresholds:</strong> Adjust temperature, VOC gas, humidity, and AQI limits in Hardware Reader.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 6: PROFILE & GOOGLE OAUTH CONFIG
+           ===================================================================== -->
+      <section class="view-section" id="view-profile">
+        <div class="grid-2-even">
+          <div class="card">
+            <div>
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                <div class="g-avatar" id="profilePageAvatar">OP</div>
+                <div>
+                  <div style="font-weight:800;font-size:1rem;" id="profilePageName">Operator</div>
+                  <div style="font-size:0.82rem;color:var(--text-secondary);" id="profilePageEmail">operator@ecoradar.io</div>
+                </div>
+              </div>
+              <div class="status-row">
+                <span style="color:var(--text-secondary);" id="lblAuthProvider">Auth Provider</span>
+                <strong id="profilePageProvider">Provider: Local Session</strong>
+              </div>
+              <div class="status-row">
+                <span style="color:var(--text-secondary);" id="lblSharedScope">Shared Scope</span>
+                <strong id="profileSharedScope">Session Credentials Only</strong>
+              </div>
+              <div class="status-row">
+                <span style="color:var(--text-secondary);" id="lblActiveNodeRow">Active Telemetry Node</span>
+                <strong id="profileActiveNode">ER-NODE-101</strong>
+              </div>
+              <div class="status-row">
+                <span style="color:var(--text-secondary);" id="lblSelectedLangRow">Selected Language</span>
+                <strong id="profileLocaleVal">English (en-IN)</strong>
+              </div>
+              <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+                <button type="button" class="btn-sm danger-btn" style="width:100%;justify-content:center;" onclick="logoutUser()">
+                  <svg class="icon-svg"><use href="#ico-logout" /></svg>
+                  <span id="signOutBtnText">Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div>
+              <div class="card-top">
+                <span class="card-label">
+                  <svg class="icon-svg" style="color:var(--sky);"><use href="#ico-link" /></svg>
+                  <span id="lblGoogleOAuthTitle">Google OAuth Client Configuration</span>
+                </span>
+                <span class="badge ai">OAuth 2.0</span>
+              </div>
+              <p class="card-sub" id="lblGoogleOAuthSub" style="margin-top:8px;">
+                Configure a Google Cloud Web Client ID to launch real Google sign-in pop-ups.
+              </p>
+              <div style="margin-top:12px;">
+                <input
+                  type="text"
+                  id="googleClientIdInput"
+                  class="inline-input"
+                  placeholder="1234567890-abcdef.apps.googleusercontent.com"
+                />
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <button type="button" class="btn-sm accent-btn" id="btnSaveClientId" onclick="saveGoogleClientId()">Save Client ID</button>
+                  <button type="button" class="btn-sm" id="btnTestGooglePopup" onclick="openGoogleAccountModal()">Test Google Pop-Up</button>
+                </div>
+              </div>
+              <div class="card-sub" id="googleClientStatus" style="margin-top:12px;">
+                Status: No Google Client ID set yet.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Google Account & OAuth Pop-Up Helper Modal -->
+  <div class="g-modal-backdrop" id="googleAccountModal">
+    <div class="g-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg class="icon-svg" style="color:var(--accent-bright);" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 12h8.5a8.5 8.5 0 1 1-2.5-6" />
+          </svg>
+          <h3 style="font-size:1rem;font-weight:800;">Real Google Account Connection</h3>
+        </div>
+        <button type="button" class="btn-sm" onclick="closeGoogleAccountModal()">Close</button>
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:12px;">
+        Real Google account data (<strong>Name, Email, Avatar, Locale</strong>) is shared live when a Google Cloud <strong>OAuth 2.0 Web Client ID</strong> is configured on a secure origin.
+      </p>
+
+      <div class="g-consent-box">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--text-primary);">Real Google OAuth Scopes Requested:</div>
+        <ul class="g-scope-list">
+          <li>• <code>openid profile</code> — Full Name, Given Name, Profile Picture &amp; Locale</li>
+          <li>• <code>email</code> — Verified Google Email Address</li>
+        </ul>
+      </div>
+
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+        <label for="modalGoogleClientId" style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">
+          Paste Google OAuth 2.0 Client ID to Launch Real Google Pop-Up
+        </label>
+        <input
+          type="text"
+          id="modalGoogleClientId"
+          class="inline-input"
+          placeholder="1234567890-abcdef.apps.googleusercontent.com"
+          style="margin-bottom:8px;"
+        />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="margin-top:0;padding:10px;font-size:0.84rem;" onclick="launchRealGoogleOAuthFromModal()">
+            Save &amp; Open Real Google Pop-Up
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       APPLICATION STATE, INDIAN LANGUAGES (HYBRID WITH NATURAL ENGLISH) & ENGINE
+       ========================================================================= */
+    const GOOGLE_CLIENT_STORAGE_KEY = "ecoradar_google_client_id";
+    let googleOAuthClient = null;
+
+    const BASE_ENGLISH = {
+      native: "English",
+      english: "English",
+      locale: "en-IN",
+      continueBtn: "Continue to Login",
+      authSub: "Sign in or create an account to access live environmental telemetry.",
+      loginBtn: "Login",
+      signupBtn: "Create Account",
+      emailLabel: "Email Address",
+      passLabel: "Password",
+      createPassLabel: "Create Password",
+      nameLabel: "Full Name",
+      continueGoogle: "Continue with Google",
+      continueGithub: "Continue with GitHub",
+      continueApple: "Continue with Apple",
+      judgeDemoBtn: "Quick Judge Demo (1-Click Access)",
+      navHome: "Home & Overview",
+      navRealtime: "Real-Time Graph",
+      navWeather: "Weather Conditions",
+      navHardware: "Hardware Reader",
+      navHelp: "Help & Guide",
+      navProfile: "Profile",
+      signOut: "Sign Out",
+      close: "Close",
+      bleBtn: "1-Tap Bluetooth",
+      simHazard: "Simulate Hazard",
+      modeBothReady: "BLE + Location Connected",
+      modeAllowLoc: "Allow Location Next",
+      modeConnectBle: "Connect BLE Next",
+      modeConnectBoth: "Connect BLE + Location",
+      connBannerTitle: "Connect Bluetooth & Allow Location First",
+      step1Ble: "1. Connect Bluetooth",
+      step2Loc: "2. Allow Location",
+      bleDone: "1. Bluetooth Connected ✓",
+      locDone: "2. Location Allowed ✓",
+      missingBoth: "Connect Bluetooth & Location first",
+      missingBle: "Connect Bluetooth next",
+      missingLoc: "Allow Location permission next",
+      lblTemp: "Temperature",
+      lblHum: "Humidity",
+      lblPres: "Pressure",
+      lblGas: "VOC Gas",
+      lblAqi: "Air Quality Index (AQI)",
+      lblBat: "Node Battery",
+      badgeLocked: "Locked",
+      badgeNormal: "Normal",
+      badgeHigh: "High",
+      badgeOptimal: "Optimal",
+      badgeAboveLimit: "Above Limit",
+      badgeStable: "Stable",
+      badgeLowRes: "Low Resistance",
+      badgeCleanAir: "Clean Air",
+      badgeGood: "Good",
+      badgeModerate: "Moderate",
+      badgePoor: "Poor / High",
+      badgeHealthy: "Healthy",
+      badgeLow: "Low",
+      lblPairNode: "Pair Your Eco Radar Node",
+      pairNodeDesc: "Enter the Device ID and Pairing PIN for your unit to switch or link nodes.",
+      linkBtn: "Link",
+      lblNodeStatus: "Field Node & Link Status",
+      lblSensorBus: "Sensor Bus (BME68X)",
+      lblLoraTx: "LoRa Transceiver (E22)",
+      lblLastPacket: "Last Telemetry Packet",
+      waitingConn: "Waiting for Connection",
+      waitingBadge: "Waiting",
+      onlineBadge: "Online",
+      lblGraphTitle: "Real-Time Sensor Telemetry & AI Forecast",
+      lblGraphSub: "Actual readings (solid sky blue) + AI prediction (+5m, +15m, +30m dashed violet) • Hover/touch to inspect",
+      lblGraphLocked: "Real-Time Graph Locked",
+      lblWeatherFeedTitle: "Location-Based Weather, Rain & Government AQI Feed",
+      allowLocBtn: "Allow Location & Sync AQI/Weather",
+      searchLocBtn: "Search Village / City",
+      lblAtmosTitle: "Atmospheric & Rain Outlook",
+      lblDetectedLoc: "Detected Location",
+      lblDewPoint: "Calculated Dew Point",
+      lblRainProb: "Rain Probability",
+      lblRainEta: "Rain ETA",
+      lblAirCompTitle: "Air Composition Breakdown",
+      lblGovAqi: "Government / Station AQI",
+      lblCleanAir: "Clean Ambient Air",
+      lblTraceVoc: "Trace VOCs",
+      lblSmokeIdx: "Smoke / Hazard Index",
+      lblSerialTitle: "Serial & Stream Monitor",
+      btnToggleSim: "Pause / Resume",
+      btnClearLog: "Clear",
+      lblThresholdsTitle: "Safety Alert Thresholds",
+      lblMaxTemp: "Max Safe Temperature",
+      lblMinGas: "Min Safe VOC Gas Resistance",
+      lblMaxHum: "Max Safe Humidity",
+      lblMaxAqi: "Max Safe AQI",
+      lblHelpGuideTitle: "Eco Radar Hardware & Telemetry Guide",
+      lblAuthProvider: "Auth Provider",
+      lblSharedScope: "Shared Scope",
+      lblActiveNodeRow: "Active Telemetry Node",
+      lblSelectedLangRow: "Selected Language",
+      lblGoogleOAuthTitle: "Google OAuth Client Configuration",
+      btnSaveClientId: "Save Client ID",
+      btnTestGooglePopup: "Test Google Pop-Up"
+    };
+
+    const INDIAN_LANGUAGES = {
+      en: { ...BASE_ENGLISH },
+      hi: {
+        ...BASE_ENGLISH,
+        native: "हिन्दी",
+        english: "Hindi",
+        locale: "hi-IN",
+        continueBtn: "Login पर आगे बढ़ें",
+        authSub: "लाइव पर्यावरण Telemetry देखने के लिए Sign in करें या नया Account बनाएं।",
+        loginBtn: "Login करें",
+        signupBtn: "Create Account",
+        emailLabel: "Email Address",
+        passLabel: "Password",
+        createPassLabel: "नया Password बनाएं",
+        nameLabel: "पूरा नाम (Full Name)",
+        continueGoogle: "Google से जारी रखें",
+        continueGithub: "GitHub से जारी रखें",
+        continueApple: "Apple से जारी रखें",
+        judgeDemoBtn: "Quick Judge Demo (1-Click Access)",
+        navHome: "होम और ओवरव्यू (Home)",
+        navRealtime: "Real-Time ग्राफ",
+        navWeather: "मौसम की स्थिति (Weather)",
+        navHardware: "Hardware रीडर",
+        navHelp: "सहायता और गाइड (Help)",
+        navProfile: "प्रोफ़ाइल (Profile)",
+        signOut: "Sign Out करें",
+        close: "बंद करें",
+        bleBtn: "1-Tap Bluetooth",
+        simHazard: "खतरा टेस्ट (Simulate)",
+        modeBothReady: "BLE + Location कनेक्टेड",
+        modeAllowLoc: "अब Location अनुमति दें",
+        modeConnectBle: "अब Bluetooth कनेक्ट करें",
+        modeConnectBoth: "BLE + Location कनेक्ट करें",
+        connBannerTitle: "पहले Bluetooth कनेक्ट करें और Location अनुमति दें",
+        step1Ble: "1. Bluetooth कनेक्ट करें",
+        step2Loc: "2. Location अनुमति दें",
+        bleDone: "1. Bluetooth कनेक्टेड ✓",
+        locDone: "2. Location अनुमत ✓",
+        missingBoth: "पहले Bluetooth और Location कनेक्ट करें",
+        missingBle: "अब Bluetooth कनेक्ट करें",
+        missingLoc: "अब Location अनुमति दें",
+        lblTemp: "तापमान (Temperature)",
+        lblHum: "नमी (Humidity)",
+        lblPres: "वायु दाब (Pressure)",
+        lblGas: "VOC गैस (Gas)",
+        lblAqi: "वायु गुणवत्ता (AQI)",
+        lblBat: "नोड बैटरी (Battery)",
+        badgeLocked: "लॉक (Locked)",
+        badgeNormal: "सामान्य",
+        badgeHigh: "अधिक (High)",
+        badgeOptimal: "उत्तम",
+        badgeAboveLimit: "सीमा से अधिक",
+        badgeStable: "स्थिर",
+        badgeLowRes: "कम प्रतिरोध",
+        badgeCleanAir: "स्वच्छ हवा",
+        badgeGood: "अच्छा (Good)",
+        badgeModerate: "मध्यम",
+        badgePoor: "खराब (Poor)",
+        badgeHealthy: "स्वस्थ",
+        badgeLow: "कम",
+        lblPairNode: "अपना Eco Radar Node जोड़ें",
+        pairNodeDesc: "नोड बदलने या जोड़ने के लिए अपने डिवाइस का Device ID और Pairing PIN दर्ज करें।",
+        linkBtn: "जोड़ें (Link)",
+        lblNodeStatus: "फ़ील्ड नोड और लिंक स्थिति",
+        lblSensorBus: "सेंसर बस (BME68X)",
+        lblLoraTx: "LoRa ट्रांसीवर (E22)",
+        lblLastPacket: "अंतिम टेलीमेट्री पैकेट",
+        waitingConn: "कनेक्शन की प्रतीक्षा",
+        waitingBadge: "प्रतीक्षारत",
+        onlineBadge: "ऑनलाइन",
+        lblGraphTitle: "Real-Time सेंसर टेलीमेट्री और AI पूर्वानुमान",
+        lblGraphSub: "वास्तविक रीडिंग (नीली रेखा) + AI पूर्वानुमान (+5m, +15m, +30m बैंगनी रेखा)",
+        lblGraphLocked: "Real-Time ग्राफ लॉक है",
+        lblWeatherFeedTitle: "Location आधारित मौसम, बारिश और सरकारी AQI फ़ीड",
+        allowLocBtn: "Location अनुमति दें और AQI/मौसम सिंक करें",
+        searchLocBtn: "गांव / शहर खोजें (Search)",
+        lblAtmosTitle: "वायुमंडल और बारिश का अनुमान",
+        lblDetectedLoc: "चुना गया स्थान (Location)",
+        lblDewPoint: "ओस बिंदु (Dew Point)",
+        lblRainProb: "बारिश की संभावना",
+        lblRainEta: "बारिश का समय (ETA)",
+        lblAirCompTitle: "वायु संरचना विश्लेषण",
+        lblGovAqi: "सरकारी / स्टेशन AQI",
+        lblCleanAir: "स्वच्छ परिवेशी वायु",
+        lblTraceVoc: "सूक्ष्म VOC गैसें",
+        lblSmokeIdx: "धुआं / खतरा सूचकांक",
+        lblSerialTitle: "Serial और स्ट्रीम मॉनिटर",
+        btnToggleSim: "रोकें / चलाएं",
+        btnClearLog: "साफ़ करें",
+        lblThresholdsTitle: "सुरक्षा चेतावनी सीमाएं (Thresholds)",
+        lblMaxTemp: "अधिकतम सुरक्षित तापमान",
+        lblMinGas: "न्यूनतम सुरक्षित VOC प्रतिरोध",
+        lblMaxHum: "अधिकतम सुरक्षित नमी",
+        lblMaxAqi: "अधिकतम सुरक्षित AQI",
+        lblHelpGuideTitle: "Eco Radar हार्डवेयर और टेलीमेट्री गाइड",
+        lblAuthProvider: "लॉगिन माध्यम (Provider)",
+        lblSharedScope: "साझा डेटा (Scope)",
+        lblActiveNodeRow: "सक्रिय टेलीमेट्री नोड",
+        lblSelectedLangRow: "चुनी हुई भाषा",
+        lblGoogleOAuthTitle: "Google OAuth क्लाइंट सेटअप",
+        btnSaveClientId: "Client ID सेव करें",
+        btnTestGooglePopup: "Google Pop-Up टेस्ट करें"
+      },
+      mr: {
+        ...BASE_ENGLISH,
+        native: "मराठी",
+        english: "Marathi",
+        locale: "mr-IN",
+        continueBtn: "Login कडे पुढे जा",
+        authSub: "थेट पर्यावरण Telemetry पाहण्यासाठी Sign in करा किंवा नवीन Account तयार करा.",
+        loginBtn: "Login करा",
+        signupBtn: "Create Account",
+        nameLabel: "पूर्ण नाव (Full Name)",
+        continueGoogle: "Google सह पुढे जा",
+        continueGithub: "GitHub सह पुढे जा",
+        continueApple: "Apple सह पुढे जा",
+        navHome: "होम आणि आढावा (Home)",
+        navRealtime: "Real-Time आलेख",
+        navWeather: "हवामान स्थिती (Weather)",
+        navHardware: "Hardware रीडर",
+        navHelp: "मदत आणि मार्गदर्शक (Help)",
+        navProfile: "प्रोफाइल (Profile)",
+        signOut: "Sign Out करा",
+        close: "बंद करा",
+        simHazard: "धोका चाचणी (Simulate)",
+        modeBothReady: "BLE + Location जोडलेले",
+        modeAllowLoc: "आता Location परवानगी द्या",
+        modeConnectBle: "आता Bluetooth जोडा",
+        modeConnectBoth: "BLE + Location जोडा",
+        connBannerTitle: "आधी Bluetooth जोडा आणि Location परवानगी द्या",
+        step1Ble: "1. Bluetooth जोडा",
+        step2Loc: "2. Location परवानगी द्या",
+        bleDone: "1. Bluetooth जोडलेले ✓",
+        locDone: "2. Location परवानगी ✓",
+        missingBoth: "आधी Bluetooth आणि Location जोडा",
+        missingBle: "आता Bluetooth जोडा",
+        missingLoc: "आता Location परवानगी द्या",
+        lblTemp: "तापमान (Temperature)",
+        lblHum: "आर्द्रता (Humidity)",
+        lblPres: "हवेचा दाब (Pressure)",
+        lblGas: "VOC वायू (Gas)",
+        lblAqi: "हवा गुणवत्ता (AQI)",
+        lblBat: "नोड बॅटरी (Battery)",
+        badgeLocked: "लॉक (Locked)",
+        badgeNormal: "सामान्य",
+        badgeHigh: "जास्त",
+        badgeOptimal: "उत्तम",
+        badgeStable: "स्थिर",
+        badgeCleanAir: "स्वच्छ हवा",
+        badgeGood: "चांगले (Good)",
+        badgeModerate: "मध्यम",
+        badgePoor: "खराब (Poor)",
+        lblPairNode: "तुमचा Eco Radar Node जोडा",
+        linkBtn: "जोडा (Link)",
+        lblNodeStatus: "फील्ड नोड आणि लिंक स्थिती",
+        lblGraphTitle: "Real-Time सेन्सर डेटा आणि AI अंदाज",
+        lblGraphLocked: "Real-Time आलेख लॉक आहे",
+        lblWeatherFeedTitle: "Location आधारित हवामान, पाऊस आणि सरकारी AQI",
+        allowLocBtn: "Location परवानगी द्या आणि AQI सिंक करा",
+        searchLocBtn: "गाव / शहर शोधा (Search)",
+        lblAtmosTitle: "वातावरण आणि पावसाचा अंदाज",
+        lblDetectedLoc: "निवडलेले ठिकाण (Location)",
+        lblDewPoint: "दवबिंदू (Dew Point)",
+        lblRainProb: "पावसाची शक्यता",
+        lblRainEta: "पावसाची वेळ (ETA)",
+        lblAirCompTitle: "हवेचे घटक विश्लेषण",
+        lblGovAqi: "सरकारी / स्टेशन AQI",
+        lblSerialTitle: "Serial आणि स्ट्रीम मॉनिटर",
+        lblThresholdsTitle: "सुरक्षा इशारा मर्यादा (Thresholds)",
+        lblHelpGuideTitle: "Eco Radar हार्डवेयर मार्गदर्शक"
+      },
+      gu: {
+        ...BASE_ENGLISH,
+        native: "ગુજરાતી",
+        english: "Gujarati",
+        locale: "gu-IN",
+        continueBtn: "Login પર આગળ વધો",
+        authSub: "લાઇવ પર્યાવરણ Telemetry જોવા માટે Sign in કરો અથવા નવું Account બનાવો.",
+        loginBtn: "Login કરો",
+        nameLabel: "પૂરું નામ (Full Name)",
+        continueGoogle: "Google સાથે આગળ વધો",
+        continueGithub: "GitHub સાથે આગળ વધો",
+        continueApple: "Apple સાથે આગળ વધો",
+        navHome: "હોમ અને ઓવરવ્યૂ (Home)",
+        navRealtime: "Real-Time ગ્રાફ",
+        navWeather: "હવામાન સ્થિતિ (Weather)",
+        navHardware: "Hardware રીડર",
+        navHelp: "મદદ અને ગાઇડ (Help)",
+        navProfile: "પ્રોફાઇલ (Profile)",
+        signOut: "Sign Out કરો",
+        close: "બંધ કરો",
+        connBannerTitle: "પહેલા Bluetooth કનેક્ટ કરો અને Location પરવાનગી આપો",
+        step1Ble: "1. Bluetooth કનેક્ટ કરો",
+        step2Loc: "2. Location પરવાનગી આપો",
+        missingBoth: "પહેલા Bluetooth અને Location કનેક્ટ કરો",
+        lblTemp: "તાપમાન (Temperature)",
+        lblHum: "ભેજ (Humidity)",
+        lblPres: "દબાણ (Pressure)",
+        lblGas: "VOC ગેસ (Gas)",
+        lblAqi: "હવા ગુણવત્તા (AQI)",
+        lblBat: "નોડ બેટરી (Battery)",
+        badgeLocked: "લૉક (Locked)",
+        lblWeatherFeedTitle: "Location આધારિત હવામાન, વરસાદ અને સરકારી AQI",
+        allowLocBtn: "Location પરવાનગી આપો અને AQI સિંક કરો",
+        searchLocBtn: "ગામ / શહેર શોધો (Search)"
+      },
+      ta: {
+        ...BASE_ENGLISH,
+        native: "தமிழ்",
+        english: "Tamil",
+        locale: "ta-IN",
+        continueBtn: "Login-க்குத் தொடரவும்",
+        authSub: "நேரடி சுற்றுச்சூழல் Telemetry காண Sign in செய்யவும் அல்லது கணக்கை உருவாக்கவும்.",
+        loginBtn: "Login செய்க",
+        nameLabel: "முழு பெயர் (Full Name)",
+        continueGoogle: "Google மூலம் தொடரவும்",
+        continueGithub: "GitHub மூலம் தொடரவும்",
+        continueApple: "Apple மூலம் தொடரவும்",
+        navHome: "முகப்பு & மேலோட்டம் (Home)",
+        navRealtime: "Real-Time வரைபடம்",
+        navWeather: "வானிலை நிலவரம் (Weather)",
+        navHardware: "Hardware ரீடர்",
+        navHelp: "உதவி & வழிகாட்டி (Help)",
+        navProfile: "சுயவிவரம் (Profile)",
+        signOut: "Sign Out",
+        close: "மூடு",
+        connBannerTitle: "முதலில் Bluetooth இணைத்து Location அனுமதி வழங்கவும்",
+        step1Ble: "1. Bluetooth இணைக்கவும்",
+        step2Loc: "2. Location அனுமதி",
+        missingBoth: "முதலில் Bluetooth & Location இணைக்கவும்",
+        lblTemp: "வெப்பநிலை (Temperature)",
+        lblHum: "ஈரப்பதம் (Humidity)",
+        lblPres: "அழுத்தம் (Pressure)",
+        lblGas: "VOC வாயு (Gas)",
+        lblAqi: "காற்றுத் தரம் (AQI)",
+        lblBat: "பேட்டரி (Battery)",
+        badgeLocked: "பூட்டப்பட்டது",
+        lblWeatherFeedTitle: "Location அடிப்படையிலான வானிலை, மழை & அரசு AQI",
+        allowLocBtn: "Location அனுமதி & AQI ஒத்திசைவு",
+        searchLocBtn: "கிராமம் / நகரம் தேடு"
+      },
+      te: {
+        ...BASE_ENGLISH,
+        native: "తెలుగు",
+        english: "Telugu",
+        locale: "te-IN",
+        continueBtn: "Login-కు కొనసాగండి",
+        authSub: "ప్రత్యక్ష పర్యావరణ Telemetry కోసం Sign in చేయండి లేదా ఖాతాను సృష్టించండి.",
+        loginBtn: "Login చేయండి",
+        nameLabel: "పూర్తి పేరు (Full Name)",
+        continueGoogle: "Google తో కొనసాగండి",
+        continueGithub: "GitHub తో కొనసాగండి",
+        continueApple: "Apple తో కొనసాగండి",
+        navHome: "హోమ్ & అవలోకనం (Home)",
+        navRealtime: "Real-Time గ్రాఫ్",
+        navWeather: "వాతావరణ పరిస్థితులు (Weather)",
+        navHardware: "Hardware రీడర్",
+        navHelp: "సహాయం & గైడ్ (Help)",
+        navProfile: "ప్రొఫైల్ (Profile)",
+        signOut: "Sign Out",
+        close: "మూసివేయి",
+        connBannerTitle: "ముందుగా Bluetooth కనెక్ట్ చేసి Location అనుమతి ఇవ్వండి",
+        step1Ble: "1. Bluetooth కనెక్ట్ చేయండి",
+        step2Loc: "2. Location అనుమతి",
+        missingBoth: "ముందుగా Bluetooth & Location కనెక్ట్ చేయండి",
+        lblTemp: "ఉష్ణోగ్రత (Temperature)",
+        lblHum: "తేమ (Humidity)",
+        lblPres: "పీడనం (Pressure)",
+        lblGas: "VOC వాయువు (Gas)",
+        lblAqi: "గాలి నాణ్యత (AQI)",
+        lblBat: "నోడ్ బ్యాటరీ (Battery)",
+        badgeLocked: "లాక్ (Locked)",
+        lblWeatherFeedTitle: "Location ఆధారిత వాతావరణం, వర్షం & ప్రభుత్వ AQI",
+        allowLocBtn: "Location అనుమతి & AQI సింక్",
+        searchLocBtn: "గ్రామం / నగరం వెతకండి"
+      },
+      kn: {
+        ...BASE_ENGLISH,
+        native: "ಕನ್ನಡ",
+        english: "Kannada",
+        locale: "kn-IN",
+        continueBtn: "Login-ಗೆ ಮುಂದುವರಿಯಿರಿ",
+        authSub: "ನೇರ ಪರಿಸರ Telemetry ನೋಡಲು Sign in ಮಾಡಿ ಅಥವಾ ಹೊಸ ಖಾತೆ ತೆರೆಯಿರಿ.",
+        loginBtn: "Login ಮಾಡಿ",
+        nameLabel: "ಪೂರ್ಣ ಹೆಸರು (Full Name)",
+        continueGoogle: "Google ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ",
+        continueGithub: "GitHub ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ",
+        continueApple: "Apple ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ",
+        navHome: "ಮುಖಪುಟ ಮತ್ತು ಅವಲೋಕನ (Home)",
+        navRealtime: "Real-Time ಗ್ರಾಫ್",
+        navWeather: "ಹವಾಮಾನ ಸ್ಥಿತಿ (Weather)",
+        navHardware: "Hardware ರೀಡರ್",
+        navHelp: "ಸಹಾಯ ಮತ್ತು ಮಾರ್ಗದರ್ಶಿ (Help)",
+        navProfile: "ಪ್ರೊಫೈಲ್ (Profile)",
+        signOut: "Sign Out",
+        close: "ಮುಚ್ಚಿ",
+        connBannerTitle: "ಮೊದಲು Bluetooth ಸಂಪರ್ಕಿಸಿ ಮತ್ತು Location ಅನುಮತಿ ನೀಡಿ",
+        step1Ble: "1. Bluetooth ಸಂಪರ್ಕಿಸಿ",
+        step2Loc: "2. Location ಅನುಮತಿ",
+        missingBoth: "ಮೊದಲು Bluetooth & Location ಸಂಪರ್ಕಿಸಿ",
+        lblTemp: "ತಾಪಮಾನ (Temperature)",
+        lblHum: "ತೇವಾಂಶ (Humidity)",
+        lblPres: "ಒತ್ತಡ (Pressure)",
+        lblGas: "VOC ಅನಿಲ (Gas)",
+        lblAqi: "ಗಾಳಿಯ ಗುಣಮಟ್ಟ (AQI)",
+        lblBat: "ಬ್ಯಾಟರಿ (Battery)",
+        badgeLocked: "ಲಾಕ್ (Locked)",
+        lblWeatherFeedTitle: "Location ಆಧಾರಿತ ಹವಾಮಾನ, ಮಳೆ ಮತ್ತು ಸರ್ಕಾರಿ AQI",
+        allowLocBtn: "Location ಅನುಮತಿ & AQI ಸಿಂಕ್",
+        searchLocBtn: "ಗ್ರಾಮ / ನಗರ ಹುಡುಕಿ"
+      },
+      ml: {
+        ...BASE_ENGLISH,
+        native: "മലയാളം",
+        english: "Malayalam",
+        locale: "ml-IN",
+        continueBtn: "Login-ലേക്ക് തുടരുക",
+        authSub: "തത്സമയ പരിസ്ഥിതി Telemetry കാണാൻ Sign in ചെയ്യുക അല്ലെങ്കിൽ അക്കൗണ്ട് തുടങ്ങുക.",
+        loginBtn: "Login ചെയ്യുക",
+        nameLabel: "മുഴുവൻ പേര് (Full Name)",
+        continueGoogle: "Google വഴി തുടരുക",
+        continueGithub: "GitHub വഴി തുടരുക",
+        continueApple: "Apple വഴി തുടരുക",
+        navHome: "ഹോം & അവലോകനം (Home)",
+        navRealtime: "Real-Time ഗ്രാഫ്",
+        navWeather: "കാലാവസ്ഥ (Weather)",
+        navHardware: "Hardware റീഡർ",
+        navHelp: "സഹായം & ഗൈഡ് (Help)",
+        navProfile: "പ്രൊഫൈൽ (Profile)",
+        signOut: "Sign Out",
+        close: "അടയ്ക്കുക",
+        connBannerTitle: "ആദ്യം Bluetooth കണക്റ്റ് ചെയ്ത് Location അനുമതി നൽകുക",
+        step1Ble: "1. Bluetooth കണക്റ്റ് ചെയ്യുക",
+        step2Loc: "2. Location അനുമതി",
+        missingBoth: "ആദ്യം Bluetooth & Location കണക്റ്റ് ചെയ്യുക",
+        lblTemp: "താപനില (Temperature)",
+        lblHum: "ഈർപ്പം (Humidity)",
+        lblPres: "മർദ്ദം (Pressure)",
+        lblGas: "VOC വാതകം (Gas)",
+        lblAqi: "വായു ഗുണനിലവാരം (AQI)",
+        lblBat: "ബാറ്ററി (Battery)",
+        badgeLocked: "ലോക്ക് (Locked)",
+        lblWeatherFeedTitle: "Location അടിസ്ഥാനമാക്കിയുള്ള കാലാവസ്ഥ, മഴ & സർക്കാർ AQI",
+        allowLocBtn: "Location അനുമതി & AQI സിങ്ക്",
+        searchLocBtn: "ഗ്രാമം / നഗരം തിരയുക"
+      },
+      bn: {
+        ...BASE_ENGLISH,
+        native: "বাংলা",
+        english: "Bengali",
+        locale: "bn-IN",
+        continueBtn: "Login-এ এগিয়ে যান",
+        authSub: "লাইভ পরিবেশের Telemetry দেখতে Sign in করুন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।",
+        loginBtn: "Login করুন",
+        nameLabel: "পুরো নাম (Full Name)",
+        continueGoogle: "Google দিয়ে চালিয়ে যান",
+        continueGithub: "GitHub দিয়ে চালিয়ে যান",
+        continueApple: "Apple দিয়ে চালিয়ে যান",
+        navHome: "হোম ও ওভারভিউ (Home)",
+        navRealtime: "Real-Time গ্রাফ",
+        navWeather: "আবহাওয়ার অবস্থা (Weather)",
+        navHardware: "Hardware রিডার",
+        navHelp: "সাহায্য ও গাইড (Help)",
+        navProfile: "প্রোফাইল (Profile)",
+        signOut: "Sign Out",
+        close: "বন্ধ করুন",
+        connBannerTitle: "প্রথমে Bluetooth সংযোগ করুন এবং Location অনুমতি দিন",
+        step1Ble: "1. Bluetooth সংযোগ করুন",
+        step2Loc: "2. Location অনুমতি দিন",
+        missingBoth: "প্রথমে Bluetooth ও Location সংযোগ করুন",
+        lblTemp: "তাপমাত্রা (Temperature)",
+        lblHum: "আর্দ্রতা (Humidity)",
+        lblPres: "বায়ুচাপ (Pressure)",
+        lblGas: "VOC গ্যাস (Gas)",
+        lblAqi: "বায়ুর মান (AQI)",
+        lblBat: "ব্যাটারি (Battery)",
+        badgeLocked: "লক (Locked)",
+        lblWeatherFeedTitle: "Location ভিত্তিক আবহাওয়া, বৃষ্টি ও সরকারি AQI",
+        allowLocBtn: "Location অনুমতি ও AQI সিঙ্ক",
+        searchLocBtn: "গ্রাম / শহর খুঁজুন"
+      },
+      pa: {
+        ...BASE_ENGLISH,
+        native: "ਪੰਜਾਬੀ",
+        english: "Punjabi",
+        locale: "pa-IN",
+        continueBtn: "Login 'ਤੇ ਅੱਗੇ ਵਧੋ",
+        authSub: "ਲਾਈਵ ਵਾਤਾਵਰਣ Telemetry ਦੇਖਣ ਲਈ Sign in ਕਰੋ ਜਾਂ ਨਵਾਂ ਖਾਤਾ ਬਣਾਓ।",
+        loginBtn: "Login ਕਰੋ",
+        nameLabel: "ਪੂਰਾ ਨਾਮ (Full Name)",
+        continueGoogle: "Google ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+        continueGithub: "GitHub ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+        continueApple: "Apple ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+        navHome: "ਹੋਮ ਅਤੇ ਓਵਰਵਿਊ (Home)",
+        navRealtime: "Real-Time ਗ੍ਰਾਫ਼",
+        navWeather: "ਮੌਸਮ ਦੀ ਸਥਿਤੀ (Weather)",
+        navHardware: "Hardware ਰੀਡਰ",
+        navHelp: "ਮਦਦ ਅਤੇ ਗਾਈਡ (Help)",
+        navProfile: "ਪ੍ਰੋਫ਼ਾਈਲ (Profile)",
+        signOut: "Sign Out",
+        close: "ਬੰਦ ਕਰੋ",
+        connBannerTitle: "ਪਹਿਲਾਂ Bluetooth ਕਨੈਕਟ ਕਰੋ ਅਤੇ Location ਇਜਾਜ਼ਤ ਦਿਓ",
+        step1Ble: "1. Bluetooth ਕਨੈਕਟ ਕਰੋ",
+        step2Loc: "2. Location ਇਜਾਜ਼ਤ ਦਿਓ",
+        missingBoth: "ਪਹਿਲਾਂ Bluetooth ਅਤੇ Location ਕਨੈਕਟ ਕਰੋ",
+        lblTemp: "ਤਾਪਮਾਨ (Temperature)",
+        lblHum: "ਨਮੀ (Humidity)",
+        lblPres: "ਦਬਾਅ (Pressure)",
+        lblGas: "VOC ਗੈਸ (Gas)",
+        lblAqi: "ਹਵਾ ਗੁਣਵੱਤਾ (AQI)",
+        lblBat: "ਬੈਟਰੀ (Battery)",
+        badgeLocked: "ਲੌਕ (Locked)",
+        lblWeatherFeedTitle: "Location ਆਧਾਰਿਤ ਮੌਸਮ, ਮੀਂਹ ਅਤੇ ਸਰਕਾਰੀ AQI",
+        allowLocBtn: "Location ਇਜਾਜ਼ਤ ਅਤੇ AQI ਸਿੰਕ",
+        searchLocBtn: "ਪਿੰਡ / ਸ਼ਹਿਰ ਖੋਜੋ"
+      },
+      or: {
+        ...BASE_ENGLISH,
+        native: "ଓଡ଼ିଆ",
+        english: "Odia",
+        locale: "or-IN",
+        continueBtn: "Login କୁ ଆଗକୁ ବଢ଼ନ୍ତୁ",
+        authSub: "ଲାଇଭ୍ ପରିବେଶ Telemetry ଦେଖିବା ପାଇଁ Sign in କରନ୍ତୁ କିମ୍ବା ନୂଆ ଖାତା ଖୋଲନ୍ତୁ।",
+        loginBtn: "Login କରନ୍ତୁ",
+        nameLabel: "ପୂର୍ଣ୍ଣ ନାମ (Full Name)",
+        continueGoogle: "Google ସହିତ ଜାରି ରଖନ୍ତୁ",
+        continueGithub: "GitHub ସହିତ ଜାରି ରଖନ୍ତୁ",
+        continueApple: "Apple ସହିତ ଜାରି ରଖନ୍ତୁ",
+        navHome: "ହୋମ୍ ଏବଂ ଓଭରଭ୍ୟୁ (Home)",
+        navRealtime: "Real-Time ଗ୍ରାଫ୍",
+        navWeather: "ପାଣିପାଗ ସ୍ଥିତି (Weather)",
+        navHardware: "Hardware ରିଡର୍",
+        navHelp: "ସହାୟତା ଏବଂ ଗାଇଡ୍ (Help)",
+        navProfile: "ପ୍ରୋଫାଇଲ୍ (Profile)",
+        signOut: "Sign Out",
+        close: "ବନ୍ଦ କରନ୍ତୁ",
+        connBannerTitle: "ପ୍ରଥମେ Bluetooth ସଂଯୋଗ କରନ୍ତୁ ଏବଂ Location ଅନୁମତି ଦିଅନ୍ତୁ",
+        step1Ble: "1. Bluetooth ସଂଯୋଗ କରନ୍ତୁ",
+        step2Loc: "2. Location ଅନୁମତି ଦିଅନ୍ତୁ",
+        missingBoth: "ପ୍ରଥମେ Bluetooth ଏବଂ Location ସଂଯୋଗ କରନ୍ତୁ",
+        lblTemp: "ତାପମାତ୍ରା (Temperature)",
+        lblHum: "ଆର୍ଦ୍ରତା (Humidity)",
+        lblPres: "ଚାପ (Pressure)",
+        lblGas: "VOC ଗ୍ୟାସ୍ (Gas)",
+        lblAqi: "ବାୟୁ ଗୁଣବତ୍ତା (AQI)",
+        lblBat: "ବ୍ୟାଟେରୀ (Battery)",
+        badgeLocked: "ଲକ୍ (Locked)",
+        lblWeatherFeedTitle: "Location ଆଧାରିତ ପାଣିପାଗ, ବର୍ଷା ଏବଂ ସରକାରୀ AQI",
+        allowLocBtn: "Location ଅନୁମତି ଏବଂ AQI ସିଙ୍କ୍",
+        searchLocBtn: "ଗାଁ / ସହର ଖୋଜନ୍ତୁ"
+      },
+      as: {
+        ...BASE_ENGLISH,
+        native: "অসমীয়া",
+        english: "Assamese",
+        locale: "as-IN",
+        continueBtn: "Login লৈ আগবাঢ়ক",
+        authSub: "লাইভ পৰিৱেশৰ Telemetry চাবলৈ Sign in কৰক বা নতুন একাউণ্ট খোলক।",
+        loginBtn: "Login কৰক",
+        nameLabel: "সম্পূৰ্ণ নাম (Full Name)",
+        continueGoogle: "Google ৰে আগবাঢ়ক",
+        continueGithub: "GitHub ৰে আগবাঢ়ক",
+        continueApple: "Apple ৰে আগবাঢ়ক",
+        navHome: "হোম আৰু অভাৰভিউ (Home)",
+        navRealtime: "Real-Time গ্ৰাফ",
+        navWeather: "বতৰৰ অৱস্থা (Weather)",
+        navHardware: "Hardware ৰিডাৰ",
+        navHelp: "সহায় আৰু গাইড (Help)",
+        navProfile: "প্ৰফাইল (Profile)",
+        signOut: "Sign Out",
+        close: "বন্ধ কৰক",
+        connBannerTitle: "প্ৰথমে Bluetooth সংযোগ কৰক আৰু Location অনুমতি দিয়ক",
+        step1Ble: "1. Bluetooth সংযোগ কৰক",
+        step2Loc: "2. Location অনুমতি দিয়ক",
+        missingBoth: "প্ৰথমে Bluetooth আৰু Location সংযোগ কৰক",
+        lblTemp: "তাপমাত্ৰা (Temperature)",
+        lblHum: "আৰ্দ্ৰতা (Humidity)",
+        lblPres: "চাপ (Pressure)",
+        lblGas: "VOC গেছ (Gas)",
+        lblAqi: "বায়ুৰ মান (AQI)",
+        lblBat: "বেটাৰী (Battery)",
+        badgeLocked: "লক (Locked)",
+        lblWeatherFeedTitle: "Location ভিত্তিক বতৰ, বৰষুণ আৰু চৰকাৰী AQI",
+        allowLocBtn: "Location অনুমতি আৰু AQI ছিংক",
+        searchLocBtn: "গাঁও / চহৰ বিচাৰক"
+      },
+      ur: {
+        ...BASE_ENGLISH,
+        native: "اردو",
+        english: "Urdu",
+        locale: "ur-IN",
+        continueBtn: "Login پر آگے بڑھیں",
+        authSub: "لائیو ماحولیاتی Telemetry دیکھنے کے لیے Sign in کریں یا نیا اکاؤنٹ بنائیں۔",
+        loginBtn: "Login کریں",
+        nameLabel: "پورا نام (Full Name)",
+        continueGoogle: "Google کے ساتھ جاری رکھیں",
+        continueGithub: "GitHub کے ساتھ جاری رکھیں",
+        continueApple: "Apple کے ساتھ جاری رکھیں",
+        navHome: "ہوم اور جائزہ (Home)",
+        navRealtime: "Real-Time گراف",
+        navWeather: "موسم کی صورتحال (Weather)",
+        navHardware: "Hardware ریڈر",
+        navHelp: "مدد اور گائیڈ (Help)",
+        navProfile: "پروفائل (Profile)",
+        signOut: "Sign Out",
+        close: "بند کریں",
+        connBannerTitle: "پہلے Bluetooth کنیکٹ کریں اور Location کی اجازت دیں",
+        step1Ble: "1. Bluetooth کنیکٹ کریں",
+        step2Loc: "2. Location اجازت دیں",
+        missingBoth: "پہلے Bluetooth اور Location کنیکٹ کریں",
+        lblTemp: "درجہ حرارت (Temperature)",
+        lblHum: "نمی (Humidity)",
+        lblPres: "دباؤ (Pressure)",
+        lblGas: "VOC گیس (Gas)",
+        lblAqi: "فضائی معیار (AQI)",
+        lblBat: "بیٹری (Battery)",
+        badgeLocked: "لاک (Locked)",
+        lblWeatherFeedTitle: "Location پر مبنی موسم، بارش اور سرکاری AQI",
+        allowLocBtn: "Location اجازت اور AQI سنک کریں",
+        searchLocBtn: "گاؤں / شہر تلاش کریں"
+      }
+    };
+
+    function t(key) {
+      const pack = INDIAN_LANGUAGES[state.selectedLang] || INDIAN_LANGUAGES.en;
+      return pack[key] !== undefined ? pack[key] : (BASE_ENGLISH[key] || key);
+    }
+
+    const state = {
+      selectedLang: "en",
+      authMode: "login",
+      activeView: "home",
+      activeNode: "ER-NODE-101",
+      activeMetric: "temp",
+      simRunning: false,
+      bleConnected: false,
+      locationConnected: false,
+      hazardDemoActive: false,
+      alertAcknowledged: false,
+      hoverIndex: null,
+      weatherSearchMatches: [],
+      selectedSearchIdx: -1,
+      googleClientId: (() => {
+        try {
+          return localStorage.getItem(GOOGLE_CLIENT_STORAGE_KEY) || "";
+        } catch (err) {
+          return "";
+        }
+      })(),
+      userProfile: {
+        name: "Operator",
+        email: "operator@ecoradar.io",
+        provider: "Local Session",
+        initials: "OP",
+        locale: "en-IN",
+        sharedData: false
+      },
+      latest: {
+        temp: null,
+        hum: null,
+        pres: null,
+        gas: null,
+        aqi: null,
+        bat: null
+      },
+      thresholds: {
+        maxTemp: 35,
+        minGas: 80,
+        maxHum: 80,
+        maxAqi: 100
+      },
+      locationFeed: {
+        status: "idle",
+        lat: null,
+        lon: null,
+        placeLabel: "Permission Pending",
+        stationName: "",
+        aqiSource: "Awaiting Location",
+        weatherSource: "Awaiting Location",
+        rainProb: null,
+        rainEta: "Connect Bluetooth & Location first",
+        precipMm: 0,
+        lastSync: null
+      },
+      seriesHistory: {
+        temp: [],
+        hum: [],
+        pres: [],
+        gas: [],
+        aqi: []
+      }
+    };
+
+    let simTimer = null;
+    let graphGeometry = null;
+    let bleDevice = null;
+    let bleCharacteristic = null;
+    const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const BLE_TELEMETRY_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+    const METRIC_META = {
+      temp: { label: "Temperature", unit: "°C", step: 0.2 },
+      hum: { label: "Humidity", unit: "%", step: 1 },
+      pres: { label: "Pressure", unit: "hPa", step: 0.4 },
+      gas: { label: "VOC Gas", unit: "kΩ", step: 2 },
+      aqi: { label: "Air Quality Index", unit: " AQI", step: 2 }
+    };
+
+    function showToast(message) {
+      const box = document.getElementById("toastBox");
+      if (!box) return;
+      const item = document.createElement("div");
+      item.className = "toast-item";
+      item.textContent = message;
+      box.appendChild(item);
+
+      setTimeout(() => {
+        if (item.parentNode === box) {
+          box.removeChild(item);
+        }
+      }, 3200);
+    }
+
+    function applySelectedLanguage() {
+      const lang = INDIAN_LANGUAGES[state.selectedLang] || INDIAN_LANGUAGES.en;
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      // Pre-login & Auth Screen
+      setTxt("selectedLangBadge", `Selected: ${lang.native}`);
+      setTxt("langContinueBtn", t("continueBtn"));
+      setTxt("authLangPillText", lang.native);
+      setTxt("authSubtitleText", t("authSub"));
+      setTxt("authNameLabel", t("nameLabel"));
+      setTxt("authEmailLabel", t("emailLabel"));
+      setTxt("authPasswordLabel", state.authMode === "signup" ? t("createPassLabel") : t("passLabel"));
+      setTxt("authSubmitBtn", state.authMode === "signup" ? t("signupBtn") : t("loginBtn"));
+      setTxt("googleOAuthLabel", t("continueGoogle"));
+      setTxt("githubOAuthLabel", t("continueGithub"));
+      setTxt("appleOAuthLabel", t("continueApple"));
+      setTxt("judgeDemoBtnText", t("judgeDemoBtn"));
+
+      // Drawer & Topbar
+      setTxt("drawerCloseBtn", t("close"));
+      setTxt("navHomeText", t("navHome"));
+      setTxt("navRealtimeText", t("navRealtime"));
+      setTxt("navWeatherText", t("navWeather"));
+      setTxt("navHardwareText", t("navHardware"));
+      setTxt("navHelpText", t("navHelp"));
+      setTxt("navProfileText", t("navProfile"));
+      setTxt("drawerLangBtnText", `Language: ${lang.native}`);
+      setTxt("signOutBtnText", t("signOut"));
+      setTxt("bleConnectBtnText", t("bleBtn"));
+      setTxt("simHazardBtnText", t("simHazard"));
+
+      const viewTitleMap = {
+        home: t("navHome"),
+        realtime: t("navRealtime"),
+        weather: t("navWeather"),
+        hardware: t("navHardware"),
+        help: t("navHelp"),
+        profile: t("navProfile")
+      };
+      setTxt("headerViewTitle", viewTitleMap[state.activeView] || t("navHome"));
+
+      // Home & Overview Labels
+      setTxt("connBannerTitle", t("connBannerTitle"));
+      setTxt("lblTemp", t("lblTemp"));
+      setTxt("lblHum", t("lblHum"));
+      setTxt("lblPres", t("lblPres"));
+      setTxt("lblGas", t("lblGas"));
+      setTxt("lblAqi", t("lblAqi"));
+      setTxt("lblBat", t("lblBat"));
+      setTxt("lblPairNode", t("lblPairNode"));
+      setTxt("pairNodeDesc", t("pairNodeDesc"));
+      setTxt("linkNodeBtn", t("linkBtn"));
+      setTxt("lblNodeStatus", t("lblNodeStatus"));
+      setTxt("lblSensorBus", t("lblSensorBus"));
+      setTxt("lblLoraTx", t("lblLoraTx"));
+      setTxt("lblLastPacket", t("lblLastPacket"));
+
+      // Real-Time Graph Labels
+      setTxt("lblGraphTitle", t("lblGraphTitle"));
+      setTxt("lblGraphSub", t("lblGraphSub"));
+      setTxt("lblGraphLockedTitle", t("lblGraphLocked"));
+      setTxt("graphBleBtn", t("step1Ble"));
+      setTxt("graphLocBtn", t("step2Loc"));
+      setTxt("tabMetricTemp", `${t("lblTemp").split(" (")[0]} (°C)`);
+      setTxt("tabMetricHum", `${t("lblHum").split(" (")[0]} (%)`);
+      setTxt("tabMetricPres", `${t("lblPres").split(" (")[0]} (hPa)`);
+      setTxt("tabMetricGas", "VOC Gas (kΩ)");
+      setTxt("tabMetricAqi", `${t("lblAqi").split(" (")[0]} (AQI)`);
+
+      // Weather Conditions Labels
+      setTxt("lblWeatherFeedTitle", t("lblWeatherFeedTitle"));
+      setTxt("requestLocationBtn", t("allowLocBtn"));
+      setTxt("searchLocationBtn", t("searchLocBtn"));
+      setTxt("lblAtmosTitle", t("lblAtmosTitle"));
+      setTxt("lblDetectedLoc", t("lblDetectedLoc"));
+      setTxt("lblDewPoint", t("lblDewPoint"));
+      setTxt("lblRainProb", t("lblRainProb"));
+      setTxt("lblRainEta", t("lblRainEta"));
+      setTxt("lblAirCompTitle", t("lblAirCompTitle"));
+      setTxt("lblGovAqi", t("lblGovAqi"));
+      setTxt("lblCleanAir", t("lblCleanAir"));
+      setTxt("lblTraceVoc", t("lblTraceVoc"));
+      setTxt("lblSmokeIdx", t("lblSmokeIdx"));
+
+      // Hardware Reader & Help & Profile Labels
+      setTxt("lblSerialTitle", t("lblSerialTitle"));
+      setTxt("btnToggleSim", t("btnToggleSim"));
+      setTxt("btnClearLog", t("btnClearLog"));
+      setTxt("lblThresholdsTitle", t("lblThresholdsTitle"));
+      setTxt("lblMaxTemp", t("lblMaxTemp"));
+      setTxt("lblMinGas", t("lblMinGas"));
+      setTxt("lblMaxHum", t("lblMaxHum"));
+      setTxt("lblMaxAqi", t("lblMaxAqi"));
+      setTxt("lblHelpGuideTitle", t("lblHelpGuideTitle"));
+      setTxt("lblAuthProvider", t("lblAuthProvider"));
+      setTxt("lblSharedScope", t("lblSharedScope"));
+      setTxt("lblActiveNodeRow", t("lblActiveNodeRow"));
+      setTxt("lblSelectedLangRow", t("lblSelectedLangRow"));
+      setTxt("lblGoogleOAuthTitle", t("lblGoogleOAuthTitle"));
+      setTxt("btnSaveClientId", t("btnSaveClientId"));
+      setTxt("btnTestGooglePopup", t("btnTestGooglePopup"));
+
+      state.userProfile.locale = lang.locale;
+      syncProfileView();
+      renderAll();
+    }
+
+    function selectIndianLanguage(langCode) {
+      if (!INDIAN_LANGUAGES[langCode]) return;
+      state.selectedLang = langCode;
+      document.querySelectorAll(".lang-tile").forEach((tile) => {
+        tile.classList.toggle("selected", tile.getAttribute("data-lang") === langCode);
+      });
+      applySelectedLanguage();
+    }
+
+    function confirmLanguageSelection() {
+      applySelectedLanguage();
+      const langScreen = document.getElementById("languageScreen");
+      const authScreen = document.getElementById("authScreen");
+      const appShell = document.getElementById("appShell");
+
+      if (langScreen) langScreen.style.display = "none";
+      if (appShell && appShell.dataset.loggedIn === "true") {
+        appShell.style.display = "block";
+      } else if (authScreen) {
+        authScreen.style.display = "flex";
+      }
+      const lang = INDIAN_LANGUAGES[state.selectedLang] || INDIAN_LANGUAGES.en;
+      showToast(`Language: ${lang.native} (${lang.english})`);
+    }
+
+    function openLanguageScreen() {
+      toggleDrawer(false);
+      const langScreen = document.getElementById("languageScreen");
+      const authScreen = document.getElementById("authScreen");
+      const appShell = document.getElementById("appShell");
+      if (authScreen) authScreen.style.display = "none";
+      if (appShell) appShell.style.display = "none";
+      if (langScreen) langScreen.style.display = "flex";
+    }
+
+    function switchAuthTab(mode) {
+      state.authMode = mode === "signup" ? "signup" : "login";
+      const tabLogin = document.getElementById("tabLogin");
+      const tabSignup = document.getElementById("tabSignup");
+      const signupNameGroup = document.getElementById("signupNameGroup");
+      const passLabel = document.getElementById("authPasswordLabel");
+      const passInput = document.getElementById("authPassword");
+      const passHint = document.getElementById("authPasswordHint");
+      const submitBtn = document.getElementById("authSubmitBtn");
+      const switchLink = document.getElementById("authSwitchLink");
+      const errEl = document.getElementById("authError");
+
+      if (tabLogin) tabLogin.classList.toggle("active", state.authMode === "login");
+      if (tabSignup) tabSignup.classList.toggle("active", state.authMode === "signup");
+      if (signupNameGroup) {
+        signupNameGroup.style.display = state.authMode === "signup" ? "block" : "none";
+      }
+      if (passLabel) {
+        passLabel.textContent = state.authMode === "signup" ? t("createPassLabel") : t("passLabel");
+      }
+      if (passInput) {
+        passInput.placeholder = state.authMode === "signup" ? "Create a password (min 8 characters)" : "Enter password";
+        passInput.autocomplete = state.authMode === "signup" ? "new-password" : "current-password";
+      }
+      if (passHint) {
+        passHint.style.display = state.authMode === "signup" ? "block" : "none";
+      }
+      if (submitBtn) {
+        submitBtn.textContent = state.authMode === "signup" ? t("signupBtn") : t("loginBtn");
+      }
+      if (switchLink) {
+        switchLink.innerHTML = state.authMode === "signup"
+          ? `Already have an account? <a onclick="switchAuthTab('login')">${t("loginBtn")}</a>`
+          : `Don't have an account? <a onclick="switchAuthTab('signup')">${t("signupBtn")}</a>`;
+      }
+      if (errEl) errEl.style.display = "none";
+    }
+
+    function togglePasswordVisibility() {
+      const passEl = document.getElementById("authPassword");
+      if (!passEl) return;
+      passEl.type = passEl.type === "password" ? "text" : "password";
+    }
+
+    function syncProfileView() {
+      const p = state.userProfile;
+      const lang = INDIAN_LANGUAGES[state.selectedLang] || INDIAN_LANGUAGES.en;
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setTxt("profilePageAvatar", p.initials || "OP");
+      setTxt("profilePageName", p.name || "Operator");
+      setTxt("profilePageEmail", p.email || "operator@ecoradar.io");
+      setTxt("profilePageProvider", "Provider: " + (p.provider || "Local Session"));
+      setTxt("profileSharedScope", p.sharedData ? "Name, Email, Locale & Profile" : "Session Credentials Only");
+      setTxt("profileActiveNode", state.activeNode);
+      setTxt("profileLocaleVal", `${lang.native} (${lang.locale})`);
+
+      const clientInput = document.getElementById("googleClientIdInput");
+      if (clientInput && state.googleClientId && !clientInput.value) {
+        clientInput.value = state.googleClientId;
+      }
+
+      const statusEl = document.getElementById("googleClientStatus");
+      if (statusEl) {
+        statusEl.textContent = state.googleClientId
+          ? `Active Google Client ID configured (${state.googleClientId.slice(0, 18)}...).`
+          : "Status: No Google Client ID set yet. Paste your *.apps.googleusercontent.com Client ID to launch live Google OAuth pop-ups.";
+      }
+    }
+
+    function enterDashboard(emailLabel, profileOverride) {
+      const lang = INDIAN_LANGUAGES[state.selectedLang] || INDIAN_LANGUAGES.en;
+      const cleanEmail = (emailLabel || "operator@ecoradar.io").trim();
+      const fallbackName = cleanEmail.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Operator";
+      const fallbackInitials = fallbackName.split(" ").filter(Boolean).map((s) => s[0]).join("").slice(0, 2).toUpperCase() || "OP";
+
+      state.userProfile = {
+        name: profileOverride?.name || fallbackName,
+        email: profileOverride?.email || cleanEmail,
+        initials: profileOverride?.initials || fallbackInitials,
+        locale: profileOverride?.locale || lang.locale,
+        provider: profileOverride?.provider || "Account Session",
+        sharedData: Boolean(profileOverride?.sharedData)
+      };
+
+      const langScreen = document.getElementById("languageScreen");
+      const authScreen = document.getElementById("authScreen");
+      const appShell = document.getElementById("appShell");
+      const drawerUser = document.getElementById("drawerUserLabel");
+
+      if (langScreen) langScreen.style.display = "none";
+      if (authScreen) authScreen.style.display = "none";
+      if (appShell) {
+        appShell.style.display = "block";
+        appShell.dataset.loggedIn = "true";
+      }
+      if (drawerUser) drawerUser.textContent = `${state.userProfile.name} (${state.userProfile.email})`;
+
+      const profileCard = document.getElementById("googleProfileCard");
+      if (profileCard) {
+        if (state.userProfile.sharedData) {
+          profileCard.style.display = "block";
+          document.getElementById("sharedUserAvatar").textContent = state.userProfile.initials;
+          document.getElementById("sharedUserName").textContent = state.userProfile.name;
+          document.getElementById("sharedUserEmail").textContent = state.userProfile.email;
+          document.getElementById("sharedProviderBadge").textContent = state.userProfile.provider;
+          document.getElementById("sharedScopeDetails").textContent =
+            `Shared Account Data: Name (${state.userProfile.name}), Email (${state.userProfile.email}), Locale (${state.userProfile.locale})`;
+        } else {
+          profileCard.style.display = "none";
+        }
+      }
+
+      applySelectedLanguage();
+      if ("geolocation" in navigator) {
+        requestUserLocationAndTelemetry();
+      }
+    }
+
+    function decodeJwtPayload(jwtToken) {
+      try {
+        const parts = String(jwtToken || "").split(".");
+        if (parts.length < 2) return null;
+        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+        const jsonStr = atob(padded);
+        return JSON.parse(jsonStr);
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function applyGoogleUserInfo(info, sourceLabel) {
+      const fullName = info?.name || info?.email || "Google User";
+      const email = info?.email || "verified-google-user@accounts.google.com";
+      const locale = info?.locale || INDIAN_LANGUAGES[state.selectedLang]?.locale || "en-IN";
+      const initials = fullName
+        .split(" ")
+        .filter(Boolean)
+        .map((s) => s[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase() || "GU";
+
+      enterDashboard(email, {
+        name: fullName,
+        email,
+        initials,
+        locale,
+        provider: sourceLabel || "Google Account (Verified)",
+        sharedData: true
+      });
+      showToast(`Google account connected: ${email}`);
+    }
+
+    function initGoogleIdentityServices() {
+      if (!state.googleClientId || !window.google || !window.google.accounts) return;
+      try {
+        if (window.google.accounts.id) {
+          window.google.accounts.id.initialize({
+            client_id: state.googleClientId,
+            callback: (credentialResponse) => {
+              const claims = decodeJwtPayload(credentialResponse?.credential);
+              if (claims) {
+                applyGoogleUserInfo(claims, "Google Sign-In (GIS)");
+              }
+            }
+          });
+          const btnWrap = document.getElementById("gisOfficialButtonWrap");
+          if (btnWrap) {
+            btnWrap.style.display = "flex";
+            btnWrap.innerHTML = "";
+            window.google.accounts.id.renderButton(btnWrap, {
+              theme: "filled_black",
+              size: "large",
+              width: 320,
+              text: "continue_with"
+            });
+          }
+        }
+      } catch (err) {}
+    }
+
+    function saveGoogleClientId() {
+      const inputEl = document.getElementById("googleClientIdInput");
+      const val = (inputEl?.value || "").trim();
+      state.googleClientId = val;
+      googleOAuthClient = null;
+      try {
+        localStorage.setItem(GOOGLE_CLIENT_STORAGE_KEY, val);
+      } catch (err) {}
+      initGoogleIdentityServices();
+      syncProfileView();
+      showToast(val ? "Google OAuth Client ID saved." : "Google OAuth Client ID cleared.");
+    }
+
+    function launchRealGoogleOAuthFromModal() {
+      const modalInput = document.getElementById("modalGoogleClientId");
+      const val = (modalInput?.value || "").trim();
+      if (!val || !val.includes(".apps.googleusercontent.com")) {
+        showToast("Please enter a valid Google OAuth Client ID (*.apps.googleusercontent.com).");
+        return;
+      }
+      state.googleClientId = val;
+      googleOAuthClient = null;
+      try {
+        localStorage.setItem(GOOGLE_CLIENT_STORAGE_KEY, val);
+      } catch (err) {}
+      const profileInput = document.getElementById("googleClientIdInput");
+      if (profileInput) profileInput.value = val;
+      initGoogleIdentityServices();
+      syncProfileView();
+      closeGoogleAccountModal();
+      openGoogleAccountModal();
+    }
+
+    function openGoogleAccountModal() {
+      if (state.googleClientId && window.google && window.google.accounts && window.google.accounts.oauth2) {
+        try {
+          if (!googleOAuthClient) {
+            googleOAuthClient = window.google.accounts.oauth2.initTokenClient({
+              client_id: state.googleClientId,
+              scope: "openid profile email",
+              callback: async (tokenResponse) => {
+                if (!tokenResponse || !tokenResponse.access_token) {
+                  showToast("Google pop-up closed without granting permissions.");
+                  return;
+                }
+                try {
+                  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+                    headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+                  });
+                  const info = await res.json();
+                  applyGoogleUserInfo(info, "Google Account (OAuth Pop-Up)");
+                } catch (fetchErr) {
+                  showToast("Token received, but profile endpoint could not be reached.");
+                }
+              }
+            });
+          }
+          googleOAuthClient.requestAccessToken({ prompt: "select_account" });
+          return;
+        } catch (oauthErr) {
+          showToast("Unable to launch Google OAuth pop-up in this environment.");
+        }
+      }
+
+      const modal = document.getElementById("googleAccountModal");
+      const modalInput = document.getElementById("modalGoogleClientId");
+      if (modalInput && state.googleClientId) modalInput.value = state.googleClientId;
+      if (modal) modal.classList.add("open");
+    }
+
+    function closeGoogleAccountModal() {
+      const modal = document.getElementById("googleAccountModal");
+      if (modal) modal.classList.remove("open");
+    }
+
+    function handleAuthSubmit(event) {
+      event.preventDefault();
+      const nameEl = document.getElementById("authName");
+      const emailEl = document.getElementById("authEmail");
+      const passEl = document.getElementById("authPassword");
+      const errEl = document.getElementById("authError");
+
+      const fullName = (nameEl?.value || "").trim();
+      const email = (emailEl?.value || "").trim();
+      const pass = passEl?.value || "";
+
+      if (state.authMode === "signup" && fullName.length < 2) {
+        if (errEl) {
+          errEl.textContent = "Please enter your full name to create an account.";
+          errEl.style.display = "block";
+        }
+        return;
+      }
+
+      if (!email || pass.length < 8) {
+        if (errEl) {
+          errEl.textContent = "Please enter a valid email and a password of at least 8 characters.";
+          errEl.style.display = "block";
+        }
+        return;
+      }
+
+      if (errEl) errEl.style.display = "none";
+      const initials = fullName
+        ? fullName.split(" ").filter(Boolean).map((s) => s[0]).join("").slice(0, 2).toUpperCase()
+        : undefined;
+
+      enterDashboard(email, state.authMode === "signup" && fullName ? {
+        name: fullName,
+        email,
+        initials,
+        provider: "Account Registration"
+      } : undefined);
+      showToast(t("missingBoth"));
+    }
+
+    function startJudgeDemo() {
+      state.simRunning = false;
+      state.hazardDemoActive = false;
+      enterDashboard("judge.demo@ecoradar.io", {
+        name: "Judge Demo Evaluator",
+        email: "judge.demo@ecoradar.io",
+        initials: "JD",
+        locale: INDIAN_LANGUAGES[state.selectedLang]?.locale || "en-IN",
+        provider: "Quick Judge Demo"
+      });
+      showToast(t("missingBoth"));
+    }
+
+    function continueWithProvider(provider) {
+      const cleanProvider = String(provider || "Provider");
+      if (cleanProvider === "Google") {
+        openGoogleAccountModal();
+        return;
+      }
+      const slug = cleanProvider.toLowerCase().replace(/[^a-z0-9]/g, "");
+      enterDashboard(`operator.${slug}@ecoradar.io`, {
+        name: `${cleanProvider} Operator`,
+        email: `operator.${slug}@ecoradar.io`,
+        initials: cleanProvider.slice(0, 2).toUpperCase(),
+        locale: INDIAN_LANGUAGES[state.selectedLang]?.locale || "en-IN",
+        provider: `${cleanProvider} Sign-In`
+      });
+      showToast(t("missingBoth"));
+    }
+
+    function logoutUser() {
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+      const authScreen = document.getElementById("authScreen");
+      const appShell = document.getElementById("appShell");
+      if (appShell) {
+        appShell.style.display = "none";
+        appShell.dataset.loggedIn = "false";
+      }
+      if (authScreen) authScreen.style.display = "flex";
+    }
+
+    function toggleDrawer(forceOpen) {
+      const drawer = document.getElementById("navDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      if (!drawer || !backdrop) return;
+
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !drawer.classList.contains("open");
+      drawer.classList.toggle("open", shouldOpen);
+      backdrop.classList.toggle("open", shouldOpen);
+    }
+
+    function navigateTo(viewName) {
+      state.activeView = viewName;
+      document.querySelectorAll(".view-section").forEach((sec) => {
+        sec.classList.toggle("active", sec.id === "view-" + viewName);
+      });
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-view") === viewName);
+      });
+
+      const titles = {
+        home: t("navHome"),
+        realtime: t("navRealtime"),
+        weather: t("navWeather"),
+        hardware: t("navHardware"),
+        help: t("navHelp"),
+        profile: t("navProfile")
+      };
+      const titleEl = document.getElementById("headerViewTitle");
+      if (titleEl && titles[viewName]) {
+        titleEl.textContent = titles[viewName];
+      }
+
+      syncProfileView();
+      toggleDrawer(false);
+      if (viewName === "realtime") {
+        drawCrosshairGraph();
+      }
+    }
+
+    function selectGraphMetric(metricKey, btnEl) {
+      if (!METRIC_META[metricKey]) return;
+      state.activeMetric = metricKey;
+      state.hoverIndex = null;
+      const callout = document.getElementById("crosshairCallout");
+      if (callout) callout.style.display = "none";
+
+      document.querySelectorAll(".metric-tab-btn").forEach((b) => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      drawCrosshairGraph();
+    }
+
+    function switchNode(nodeId) {
+      if (!nodeId) return;
+      state.activeNode = nodeId;
+      const headerNode = document.getElementById("headerNodeId");
+      const pairMsg = document.getElementById("pairStatusMsg");
+      if (headerNode) headerNode.textContent = nodeId;
+      if (pairMsg) pairMsg.textContent = "Active Node: " + nodeId;
+      syncProfileView();
+      showToast("Active Node: " + nodeId);
+    }
+
+    function linkNewNode() {
+      const idInput = document.getElementById("pairDeviceInput");
+      const pinInput = document.getElementById("pairPinInput");
+      const selector = document.getElementById("nodeSelector");
+      const pairMsg = document.getElementById("pairStatusMsg");
+
+      const devId = (idInput?.value || "").trim().toUpperCase();
+      const pin = (pinInput?.value || "").trim();
+
+      if (!devId || devId.length < 3 || !pin || pin.length < 3) {
+        if (pairMsg) pairMsg.textContent = "Enter a valid Device ID and PIN (min 3 chars).";
+        return;
+      }
+
+      if (selector && !Array.from(selector.options).some((opt) => opt.value === devId)) {
+        const opt = document.createElement("option");
+        opt.value = devId;
+        opt.textContent = devId;
+        selector.appendChild(opt);
+      }
+      if (selector) selector.value = devId;
+      if (idInput) idInput.value = "";
+      if (pinInput) pinInput.value = "";
+      switchNode(devId);
+    }
+
+    function simulateBleConnect() {
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        try {
+          bleDevice.gatt.disconnect();
+        } catch (err) {}
+        onBleDisconnected();
+        return;
+      }
+
+      if (!("bluetooth" in navigator)) {
+        state.bleConnected = false;
+        appendSerialLog("[BLE] Web Bluetooth not supported in this browser/preview.");
+        showToast("Web Bluetooth is not supported in this browser. Open in Chrome with HTTPS.");
+        renderAll();
+        return;
+      }
+
+      (async () => {
+        try {
+          const modeText = document.getElementById("headerModeText");
+          if (modeText) modeText.textContent = "Scanning BLE...";
+          bleDevice = await navigator.bluetooth.requestDevice({
+            filters: [{ namePrefix: "EcoSentinel" }, { namePrefix: "EcoRadar" }],
+            optionalServices: [BLE_SERVICE_UUID]
+          });
+
+          bleDevice.addEventListener("gattserverdisconnected", onBleDisconnected);
+
+          const server = await bleDevice.gatt.connect();
+          const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+          bleCharacteristic = await service.getCharacteristic(BLE_TELEMETRY_CHAR_UUID);
+
+          await bleCharacteristic.startNotifications();
+          bleCharacteristic.addEventListener("characteristicvaluechanged", handleBleNotification);
+
+          state.bleConnected = true;
+          state.simRunning = false;
+          const devName = bleDevice.name || "EcoRadar-Node";
+          appendSerialLog(`[BLE] Connected to ${devName}`);
+          showToast(
+            state.locationConnected
+              ? t("modeBothReady")
+              : t("missingLoc")
+          );
+          renderAll();
+        } catch (err) {
+          state.bleConnected = false;
+          appendSerialLog("[BLE] Scan cancelled or no device selected.");
+          showToast(t("missingBle"));
+          renderAll();
+        }
+      })();
+    }
+
+    function handleBleNotification(event) {
+      try {
+        const raw = new TextDecoder("utf-8").decode(event.target.value).trim();
+        if (!raw) return;
+        appendSerialLog(`[BLE_RX] ${raw}`);
+
+        const idMatch = raw.match(/ID:([A-Z0-9_-]+)/i);
+        if (idMatch) {
+          state.activeNode = idMatch[1].toUpperCase();
+          const headerNode = document.getElementById("headerNodeId");
+          const pairMsg = document.getElementById("pairStatusMsg");
+          if (headerNode) headerNode.textContent = state.activeNode;
+          if (pairMsg) pairMsg.textContent = "Active Node: " + state.activeNode;
+        }
+
+        const tMatch = raw.match(/TEMP:([-\d.]+)/i);
+        const hMatch = raw.match(/HUM:([-\d.]+)/i);
+        const pMatch = raw.match(/PRES:([-\d.]+)/i);
+        const gMatch = raw.match(/GAS:([-\d.]+)/i);
+        const bMatch = raw.match(/BAT:([-\d.]+)/i);
+
+        if (tMatch && !Number.isNaN(parseFloat(tMatch[1]))) {
+          state.latest.temp = Number(parseFloat(tMatch[1]).toFixed(1));
+          pushHistory("temp", state.latest.temp);
+        }
+        if (hMatch && !Number.isNaN(parseFloat(hMatch[1]))) {
+          state.latest.hum = parseFloat(hMatch[1]);
+          pushHistory("hum", Math.round(state.latest.hum));
+        }
+        if (pMatch && !Number.isNaN(parseFloat(pMatch[1]))) {
+          state.latest.pres = parseFloat(pMatch[1]);
+          pushHistory("pres", Math.round(state.latest.pres));
+        }
+        if (gMatch && !Number.isNaN(parseFloat(gMatch[1]))) {
+          state.latest.gas = parseFloat(gMatch[1]);
+          if (state.latest.aqi === null) {
+            state.latest.aqi = Math.max(15, Math.min(220, Math.round(40 + Math.max(0, 180 - state.latest.gas) * 0.45)));
+          }
+          pushHistory("gas", Math.round(state.latest.gas));
+          pushHistory("aqi", Math.round(state.latest.aqi));
+        }
+        if (bMatch && !Number.isNaN(parseFloat(bMatch[1]))) {
+          state.latest.bat = Math.max(0, Math.min(100, parseFloat(bMatch[1])));
+        }
+
+        renderAll();
+      } catch (err) {
+        appendSerialLog(`[BLE_ERR] ${err.message}`);
+      }
+    }
+
+    function onBleDisconnected() {
+      if (bleCharacteristic) {
+        try {
+          bleCharacteristic.removeEventListener("characteristicvaluechanged", handleBleNotification);
+        } catch (err) {}
+        bleCharacteristic = null;
+      }
+      bleDevice = null;
+      state.bleConnected = false;
+      state.simRunning = false;
+      appendSerialLog("[BLE] Disconnected.");
+      showToast(t("missingBle"));
+      renderAll();
+    }
+
+    function triggerHazardSimulation() {
+      if (!state.bleConnected || !state.locationConnected) {
+        showToast(t("missingBoth"));
+        return;
+      }
+      state.alertAcknowledged = false;
+      state.latest.temp = Math.max(Number(state.latest.temp || 30), state.thresholds.maxTemp + 3.5);
+      state.latest.gas = Math.min(Number(state.latest.gas || 100), Math.max(15, state.thresholds.minGas - 25));
+      pushHistory("temp", Number(state.latest.temp.toFixed(1)));
+      pushHistory("gas", Math.round(state.latest.gas));
+      renderAll();
+    }
+
+    function acknowledgeAlert() {
+      state.alertAcknowledged = true;
+      const banner = document.getElementById("dangerBar");
+      if (banner) banner.classList.remove("active");
+    }
+
+    function updateThresholds() {
+      const maxTempEl = document.getElementById("maxTempSlider");
+      const minGasEl = document.getElementById("minGasSlider");
+      const maxHumEl = document.getElementById("maxHumSlider");
+      const maxAqiEl = document.getElementById("maxAqiSlider");
+
+      state.thresholds.maxTemp = Number(maxTempEl?.value || 35);
+      state.thresholds.minGas = Number(minGasEl?.value || 80);
+      state.thresholds.maxHum = Number(maxHumEl?.value || 80);
+      state.thresholds.maxAqi = Number(maxAqiEl?.value || 100);
+      state.alertAcknowledged = false;
+
+      document.getElementById("maxTempLabel").textContent = state.thresholds.maxTemp + " °C";
+      document.getElementById("minGasLabel").textContent = state.thresholds.minGas + " kΩ";
+      document.getElementById("maxHumLabel").textContent = state.thresholds.maxHum + " %";
+      document.getElementById("maxAqiLabel").textContent = String(state.thresholds.maxAqi);
+      if (state.bleConnected && state.locationConnected) {
+        document.getElementById("humSubLimit").textContent =
+          "Relative RH • Max Safe: " + state.thresholds.maxHum + "%";
+      }
+
+      evaluateAlerts();
+    }
+
+    function appendSerialLog(line) {
+      const box = document.getElementById("serialLogBox");
+      if (!box) return;
+      const row = document.createElement("div");
+      row.textContent = `[${new Date().toLocaleTimeString()}] ${line}`;
+      box.appendChild(row);
+      while (box.children.length > 50) {
+        box.removeChild(box.firstChild);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function toggleSimulation() {
+      if (!state.bleConnected || !state.locationConnected) {
+        showToast(t("missingBoth"));
+        return;
+      }
+      state.simRunning = !state.simRunning;
+    }
+
+    function clearSerialLog() {
+      const box = document.getElementById("serialLogBox");
+      if (box) box.innerHTML = "";
+    }
+
+    function pushHistory(metric, val) {
+      const arr = state.seriesHistory[metric];
+      if (!arr || val === null || val === undefined || Number.isNaN(Number(val))) return;
+      arr.push(Number(val));
+      if (arr.length > 14) arr.shift();
+    }
+
+    function evaluateAlerts() {
+      if (!state.bleConnected || !state.locationConnected) {
+        document.getElementById("dangerBar")?.classList.remove("active");
+        return;
+      }
+      const { temp, hum, gas, aqi } = state.latest;
+      const { maxTemp, minGas, maxHum, maxAqi } = state.thresholds;
+      const reasons = [];
+
+      if (temp !== null && temp > maxTemp) reasons.push(`Temp ${temp.toFixed(1)}°C > ${maxTemp}°C`);
+      if (gas !== null && gas < minGas) reasons.push(`VOC Gas ${gas.toFixed(0)}kΩ < ${minGas}kΩ`);
+      if (hum !== null && hum > maxHum) reasons.push(`Humidity ${hum.toFixed(0)}% > ${maxHum}%`);
+      if (aqi !== null && aqi > maxAqi) reasons.push(`AQI ${Math.round(aqi)} > ${maxAqi}`);
+
+      const banner = document.getElementById("dangerBar");
+      const textEl = document.getElementById("dangerText");
+
+      if (reasons.length > 0 && !state.alertAcknowledged) {
+        if (textEl) textEl.textContent = "SAFETY WARNING: " + reasons.join(" | ");
+        banner?.classList.add("active");
+      } else if (reasons.length === 0) {
+        banner?.classList.remove("active");
+      }
+    }
+
+    function updateCrosshairCallout() {
+      const callout = document.getElementById("crosshairCallout");
+      const wrap = document.getElementById("graphContainer");
+      if (!callout || !wrap || !graphGeometry || state.hoverIndex === null) {
+        if (callout) callout.style.display = "none";
+        return;
+      }
+
+      const pt = graphGeometry.points[state.hoverIndex];
+      if (!pt) {
+        callout.style.display = "none";
+        return;
+      }
+
+      const meta = METRIC_META[state.activeMetric] || METRIC_META.temp;
+      const tag = pt.isForecast ? "AI Forecast" : "Measured";
+      callout.innerHTML = `<div style="font-weight:800;color:${pt.isForecast ? "#ddd6fe" : "#7dd3fc"};">${pt.slotLabel} • ${tag}</div><div style="font-weight:700;margin-top:2px;">${meta.label}: ${pt.value} ${meta.unit}</div>`;
+      callout.style.display = "block";
+
+      const wrapW = wrap.clientWidth;
+      const wrapH = wrap.clientHeight;
+      const boxW = callout.offsetWidth || 140;
+      const boxH = callout.offsetHeight || 46;
+
+      let left = pt.x + 12;
+      if (left + boxW > wrapW - 8) {
+        left = pt.x - boxW - 12;
+      }
+      left = Math.max(8, Math.min(wrapW - boxW - 8, left));
+
+      let top = pt.y - boxH - 10;
+      if (top < 8) {
+        top = pt.y + 12;
+      }
+      top = Math.max(8, Math.min(wrapH - boxH - 8, top));
+
+      callout.style.left = left + "px";
+      callout.style.top = top + "px";
+    }
+
+    function drawCrosshairGraph() {
+      const canvas = document.getElementById("telemetryCanvas");
+      const wrap = document.getElementById("graphContainer");
+      const emptyOverlay = document.getElementById("graphEmptyOverlay");
+      const lockReason = document.getElementById("graphLockReasonText");
+      if (!canvas || !wrap) return;
+
+      const rect = wrap.getBoundingClientRect();
+      const width = Math.max(300, Math.floor(rect.width));
+      const height = Math.max(200, Math.floor(rect.height));
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const metricKey = state.activeMetric || "temp";
+      const meta = METRIC_META[metricKey] || METRIC_META.temp;
+      const actuals = state.seriesHistory[metricKey] || [];
+      const bothReady = state.bleConnected && state.locationConnected;
+
+      if (!bothReady || !actuals.length) {
+        graphGeometry = null;
+        if (lockReason) {
+          lockReason.textContent = !state.bleConnected && !state.locationConnected
+            ? t("missingBoth")
+            : (!state.bleConnected ? t("missingBle") : t("missingLoc"));
+        }
+        if (emptyOverlay) emptyOverlay.style.display = "flex";
+        updateCrosshairCallout();
+        return;
+      }
+
+      if (emptyOverlay) emptyOverlay.style.display = "none";
+
+      const lastVal = Number(actuals[actuals.length - 1]);
+      const f1 = Number((lastVal + meta.step * 0.75).toFixed(1));
+      const f2 = Number((lastVal + meta.step * 1.75).toFixed(1));
+      const f3 = Number((lastVal + meta.step * 2.75).toFixed(1));
+      const forecast = [f1, f2, f3];
+
+      const allVals = actuals.concat(forecast).map(Number);
+      const padMargin = metricKey === "pres" ? 2 : (metricKey === "gas" || metricKey === "aqi") ? 10 : metricKey === "hum" ? 4 : 1;
+      const minV = Math.floor(Math.min(...allVals) - padMargin);
+      const maxV = Math.ceil(Math.max(...allVals) + padMargin);
+      const span = Math.max(1, maxV - minV);
+
+      const padLeft = 52;
+      const padRight = 24;
+      const padTop = 22;
+      const padBottom = 30;
+      const plotW = Math.max(60, width - padLeft - padRight);
+      const plotH = Math.max(60, height - padTop - padBottom);
+
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.2)";
+      ctx.fillStyle = "#e2f1f8";
+      ctx.font = "11px Inter, sans-serif";
+      ctx.lineWidth = 1;
+
+      for (let i = 0; i <= 4; i++) {
+        const ratio = i / 4;
+        const y = padTop + plotH * (1 - ratio);
+        const val = minV + span * ratio;
+        const labelVal = metricKey === "temp" ? val.toFixed(1) : Math.round(val);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+        ctx.fillText(`${labelVal}${meta.unit}`, 6, y + 4);
+      }
+
+      const totalPts = allVals.length;
+      const xAt = (idx) => padLeft + (totalPts > 1 ? (idx / (totalPts - 1)) * plotW : 0);
+      const yAt = (v) => padTop + (1 - (v - minV) / span) * plotH;
+
+      // Vertical grid lines matching horizontal grid lines
+      for (let idx = 0; idx < totalPts; idx++) {
+        const vx = xAt(idx);
+        ctx.beginPath();
+        ctx.moveTo(vx, padTop);
+        ctx.lineTo(vx, padTop + plotH);
+        ctx.stroke();
+      }
+
+      const points = [];
+      actuals.forEach((v, idx) => {
+        points.push({
+          x: xAt(idx),
+          y: yAt(v),
+          value: v,
+          isForecast: false,
+          slotLabel: idx === actuals.length - 1 ? "Now" : `T-${(actuals.length - 1 - idx) * 2.5}s`
+        });
+      });
+
+      const slotNames = ["+5m", "+15m", "+30m"];
+      forecast.forEach((v, idx) => {
+        const ptIdx = actuals.length + idx;
+        points.push({
+          x: xAt(ptIdx),
+          y: yAt(v),
+          value: v,
+          isForecast: true,
+          slotLabel: slotNames[idx]
+        });
+      });
+
+      graphGeometry = { points };
+
+      // Solid actual telemetry line
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      actuals.forEach((v, idx) => {
+        const x = xAt(idx);
+        const y = yAt(v);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      actuals.forEach((v, idx) => {
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(xAt(idx), yAt(v), 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Dashed AI forecast line
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = "#ddd6fe";
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.moveTo(xAt(actuals.length - 1), yAt(lastVal));
+      forecast.forEach((v, idx) => {
+        const ptIdx = actuals.length + idx;
+        ctx.lineTo(xAt(ptIdx), yAt(v));
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      forecast.forEach((v, idx) => {
+        const ptIdx = actuals.length + idx;
+        ctx.fillStyle = "#ddd6fe";
+        ctx.beginPath();
+        ctx.arc(xAt(ptIdx), yAt(v), 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#e2f1f8";
+      ctx.font = "11px Inter, sans-serif";
+      ctx.fillText("History", padLeft, height - 8);
+      ctx.fillText("+5m", xAt(actuals.length), height - 8);
+      ctx.fillText("+15m", xAt(actuals.length + 1), height - 8);
+      ctx.fillText("+30m", xAt(actuals.length + 2) - 12, height - 8);
+
+      // Active crosshair lines & highlight ring
+      if (state.hoverIndex !== null && points[state.hoverIndex]) {
+        const hp = points[state.hoverIndex];
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = 1.2;
+
+        ctx.beginPath();
+        ctx.moveTo(hp.x, padTop);
+        ctx.lineTo(hp.x, padTop + plotH);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(padLeft, hp.y);
+        ctx.lineTo(padLeft + plotW, hp.y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      updateCrosshairCallout();
+    }
+
+    function handleGraphPointer(clientX) {
+      const wrap = document.getElementById("graphContainer");
+      if (!wrap || !graphGeometry || !graphGeometry.points.length) return;
+      const rect = wrap.getBoundingClientRect();
+      const relX = clientX - rect.left;
+
+      let closestIdx = 0;
+      let minDist = Infinity;
+      graphGeometry.points.forEach((pt, idx) => {
+        const dist = Math.abs(pt.x - relX);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+      });
+
+      state.hoverIndex = closestIdx;
+      drawCrosshairGraph();
+    }
+
+    function clearGraphPointer() {
+      state.hoverIndex = null;
+      drawCrosshairGraph();
+    }
+
+    function pm25ToIndianAqi(pm25) {
+      const c = Number(pm25);
+      if (Number.isNaN(c) || c < 0) return null;
+      const bp = [
+        [0, 30, 0, 50],
+        [30.1, 60, 51, 100],
+        [60.1, 90, 101, 200],
+        [90.1, 120, 201, 300],
+        [120.1, 250, 301, 400],
+        [250.1, 500, 401, 500]
+      ];
+      for (let i = 0; i < bp.length; i++) {
+        const [cLow, cHigh, iLow, iHigh] = bp[i];
+        if (c >= cLow && c <= cHigh) {
+          return Math.round(((iHigh - iLow) / (cHigh - cLow)) * (c - cLow) + iLow);
+        }
+      }
+      return Math.min(500, Math.round(400 + (c - 250) * 0.4));
+    }
+
+    async function searchLocationWeather() {
+      const inputEl = document.getElementById("weatherCitySearchInput");
+      const resultsBox = document.getElementById("weatherSearchResults");
+      const query = (inputEl?.value || "").trim();
+
+      if (!query) {
+        showToast("Enter any village, town, city, PIN code, or country name.");
+        return;
+      }
+
+      if (resultsBox) {
+        resultsBox.innerHTML = `<div style="font-size:0.8rem;color:var(--text-secondary);padding:4px 6px;">Searching global &amp; village database for "${query}"...</div>`;
+        resultsBox.classList.add("open");
+      }
+
+      const matches = [];
+      const seenKeys = new Set();
+
+      const addUniquePlace = (item) => {
+        if (!item || Number.isNaN(item.lat) || Number.isNaN(item.lon)) return;
+        const key = `${item.lat.toFixed(2)}_${item.lon.toFixed(2)}_${item.name.toLowerCase()}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        matches.push(item);
+      };
+
+      // 1. OpenStreetMap Nominatim (covers small villages, gram panchayats, tehsils, PIN codes & global towns)
+      try {
+        const nomUrl =
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&q=${encodeURIComponent(query)}`;
+        const nRes = await fetch(nomUrl, { headers: { Accept: "application/json" } });
+        if (nRes.ok) {
+          const nData = await nRes.json();
+          if (Array.isArray(nData)) {
+            nData.forEach((place) => {
+              const addr = place.address || {};
+              const primary =
+                addr.village ||
+                addr.hamlet ||
+                addr.suburb ||
+                addr.town ||
+                addr.city ||
+                addr.municipality ||
+                addr.county ||
+                place.name ||
+                query;
+              const district = addr.state_district || addr.county || "";
+              const stateName = addr.state || "";
+              const country = addr.country || "";
+              const subtitleParts = [district, stateName, country].filter(Boolean);
+              addUniquePlace({
+                name: primary,
+                subtitle: subtitleParts.join(", ") || place.display_name || "",
+                fullLabel: [primary, stateName, country].filter(Boolean).join(", ") || place.display_name,
+                lat: parseFloat(place.lat),
+                lon: parseFloat(place.lon),
+                typeTag: place.addresstype || place.type || "Place"
+              });
+            });
+          }
+        }
+      } catch (err) {
+        appendSerialLog(`[GEO_SEARCH_NOM_WARN] ${err.message}`);
+      }
+
+      // 2. Open-Meteo Global Geocoding fallback / supplement
+      try {
+        const omGeoUrl =
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json`;
+        const gRes = await fetch(omGeoUrl);
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          if (Array.isArray(gData?.results)) {
+            gData.results.forEach((loc) => {
+              const subtitleParts = [loc.admin2, loc.admin1, loc.country].filter(Boolean);
+              addUniquePlace({
+                name: loc.name || query,
+                subtitle: subtitleParts.join(", "),
+                fullLabel: [loc.name, loc.admin1, loc.country].filter(Boolean).join(", "),
+                lat: Number(loc.latitude),
+                lon: Number(loc.longitude),
+                typeTag: loc.feature_code || "Location"
+              });
+            });
+          }
+        }
+      } catch (err) {
+        appendSerialLog(`[GEO_SEARCH_OM_WARN] ${err.message}`);
+      }
+
+      state.weatherSearchMatches = matches;
+      state.selectedSearchIdx = matches.length > 0 ? 0 : -1;
+
+      if (!matches.length) {
+        if (resultsBox) {
+          resultsBox.innerHTML = `<div style="font-size:0.8rem;color:#fecaca;padding:4px 6px;">No matching location found for "${query}". Try adding district or country name.</div>`;
+          resultsBox.classList.add("open");
+        }
+        showToast(`No location found for "${query}".`);
+        return;
+      }
+
+      if (resultsBox) {
+        resultsBox.innerHTML = matches
+          .map(
+            (m, idx) => `
+              <button type="button" class="weather-result-item ${idx === 0 ? "active" : ""}" onclick="selectSearchedLocation(${idx})">
+                <div>
+                  <div style="font-weight:700;color:var(--text-primary);">${m.name}</div>
+                  <div style="font-size:0.74rem;color:var(--text-secondary);">${m.subtitle || `${m.lat.toFixed(3)}, ${m.lon.toFixed(3)}`}</div>
+                </div>
+                <span class="badge">${m.typeTag}</span>
+              </button>
+            `
+          )
+          .join("");
+        resultsBox.classList.add("open");
+      }
+
+      selectSearchedLocation(0);
+    }
+
+    function selectSearchedLocation(idx) {
+      const place = state.weatherSearchMatches[idx];
+      if (!place) return;
+      state.selectedSearchIdx = idx;
+
+      document.querySelectorAll(".weather-result-item").forEach((el, i) => {
+        el.classList.toggle("active", i === idx);
+      });
+
+      const feed = state.locationFeed;
+      feed.lat = place.lat;
+      feed.lon = place.lon;
+      feed.placeLabel = `${place.fullLabel} (${place.lat.toFixed(2)}°, ${place.lon.toFixed(2)}°)`;
+      state.locationConnected = true;
+
+      appendSerialLog(`[GEO_SEARCH] Selected ${feed.placeLabel}`);
+      fetchLiveWeatherAndAqi(place.lat, place.lon);
+    }
+
+    async function fetchLiveWeatherAndAqi(lat, lon) {
+      const feed = state.locationFeed;
+      feed.status = "syncing";
+      updateLocationFeedUI();
+
+      // 1. Live Weather, Rain Probability & Precipitation via Open-Meteo
+      try {
+        const weatherUrl =
+          `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +
+          `&longitude=${encodeURIComponent(lon)}` +
+          `&current=temperature_2m,relative_humidity_2m,precipitation,rain,surface_pressure` +
+          `&hourly=precipitation_probability,rain&forecast_days=1&timezone=auto`;
+
+        const wRes = await fetch(weatherUrl);
+        if (wRes.ok) {
+          const wData = await wRes.json();
+          const cur = wData?.current || {};
+          if (!state.bleConnected || state.latest.temp === null) {
+            if (typeof cur.temperature_2m === "number") {
+              state.latest.temp = Number(cur.temperature_2m.toFixed(1));
+              pushHistory("temp", state.latest.temp);
+            }
+          }
+          if (!state.bleConnected || state.latest.hum === null) {
+            if (typeof cur.relative_humidity_2m === "number") {
+              state.latest.hum = Math.round(cur.relative_humidity_2m);
+              pushHistory("hum", state.latest.hum);
+            }
+          }
+          if (!state.bleConnected || state.latest.pres === null) {
+            if (typeof cur.surface_pressure === "number") {
+              state.latest.pres = Math.round(cur.surface_pressure);
+              pushHistory("pres", state.latest.pres);
+            }
+          }
+
+          const probs = Array.isArray(wData?.hourly?.precipitation_probability)
+            ? wData.hourly.precipitation_probability
+            : [];
+          const rains = Array.isArray(wData?.hourly?.rain) ? wData.hourly.rain : [];
+          const nextProb = probs.length > 0 ? Number(probs[0]) : 0;
+          const activeRain = Number(cur.rain || cur.precipitation || 0) > 0;
+
+          feed.rainProb = Number.isNaN(nextProb) ? 0 : Math.min(100, Math.max(0, Math.round(nextProb)));
+          feed.precipMm = Number(cur.precipitation || 0);
+          feed.weatherSource = "Open-Meteo Live";
+
+          if (activeRain) {
+            feed.rainEta = "Raining Now";
+          } else {
+            const soonIdx = probs.findIndex(
+              (p, idx) => idx > 0 && idx <= 6 && (Number(p) >= 60 || Number(rains[idx] || 0) > 0.1)
+            );
+            if (soonIdx > 0) {
+              feed.rainEta = `Rain Expected in ~${soonIdx} hr`;
+            } else if (feed.rainProb >= 65) {
+              feed.rainEta = "Rain Possible < 1 hr";
+            } else {
+              feed.rainEta = "No Rain Expected";
+            }
+          }
+        }
+      } catch (err) {
+        appendSerialLog(`[GEO_WEATHER_WARN] ${err.message}`);
+      }
+
+      // 2. Government / Station AQI via OpenAQ v2 + Open-Meteo AQ fallback
+      let stationApplied = false;
+      try {
+        const openAqUrl =
+          `https://api.openaq.org/v2/latest?coordinates=${encodeURIComponent(lat.toFixed(4))},${encodeURIComponent(lon.toFixed(4))}` +
+          `&radius=25000&limit=5`;
+        const aRes = await fetch(openAqUrl, { headers: { Accept: "application/json" } });
+        if (aRes.ok) {
+          const aData = await aRes.json();
+          const results = Array.isArray(aData?.results) ? aData.results : [];
+          for (let i = 0; i < results.length; i++) {
+            const loc = results[i];
+            const measurements = Array.isArray(loc?.measurements) ? loc.measurements : [];
+            const pm25M = measurements.find((m) => String(m.parameter || "").toLowerCase() === "pm25");
+            const computedAqi = pm25M ? pm25ToIndianAqi(pm25M.value) : null;
+            if (computedAqi !== null) {
+              state.latest.aqi = Math.min(500, Math.max(0, computedAqi));
+              pushHistory("aqi", state.latest.aqi);
+              feed.stationName = loc.location || loc.city || "Nearest Monitoring Station";
+              feed.aqiSource = "Gov / OpenAQ Station";
+              stationApplied = true;
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        appendSerialLog(`[GEO_AQI_WARN] ${err.message}`);
+      }
+
+      if (!stationApplied) {
+        try {
+          const aqFallbackUrl =
+            `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${encodeURIComponent(lat)}` +
+            `&longitude=${encodeURIComponent(lon)}&current=us_aqi,pm2_5&timezone=auto`;
+          const fRes = await fetch(aqFallbackUrl);
+          if (fRes.ok) {
+            const fData = await fRes.json();
+            const aqVal = Number(fData?.current?.us_aqi ?? pm25ToIndianAqi(fData?.current?.pm2_5));
+            if (!Number.isNaN(aqVal) && aqVal >= 0) {
+              state.latest.aqi = Math.min(500, Math.max(0, Math.round(aqVal)));
+              pushHistory("aqi", state.latest.aqi);
+              feed.stationName = "Regional Grid (Open-Meteo AQ)";
+              feed.aqiSource = "Regional Station AQI";
+              stationApplied = true;
+            }
+          }
+        } catch (err) {
+          appendSerialLog(`[GEO_AQI_FALLBACK_WARN] ${err.message}`);
+        }
+      }
+
+      if (!stationApplied) {
+        feed.aqiSource = "Station Unavailable";
+        feed.stationName = "Local BME68X Reference";
+      }
+
+      feed.status = "ready";
+      feed.lastSync = new Date().toLocaleTimeString();
+      state.locationConnected = true;
+      updateLocationFeedUI();
+      renderAll();
+    }
+
+    function requestUserLocationAndTelemetry() {
+      const feed = state.locationFeed;
+      if (!("geolocation" in navigator)) {
+        feed.status = "unsupported";
+        feed.placeLabel = "Geolocation Not Supported";
+        updateLocationFeedUI();
+        showToast("Browser does not support GPS. Search your village or city in Weather Conditions.");
+        return;
+      }
+
+      feed.status = "requesting";
+      feed.placeLabel = "Requesting GPS Permission...";
+      updateLocationFeedUI();
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          feed.lat = lat;
+          feed.lon = lon;
+          feed.placeLabel = `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
+          state.locationConnected = true;
+          appendSerialLog(`[GEO] Location granted: ${feed.placeLabel}`);
+          showToast(state.bleConnected ? t("modeBothReady") : t("missingBle"));
+          fetchLiveWeatherAndAqi(lat, lon);
+        },
+        (err) => {
+          feed.status = "denied";
+          feed.placeLabel = err.code === 1 ? "Permission Denied" : "Location Unavailable";
+          updateLocationFeedUI();
+          showToast("GPS permission denied/unavailable. You can search any village or city in Weather Conditions.");
+          renderAll();
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
+    function updateLocationFeedUI() {
+      const feed = state.locationFeed;
+      const statusEl = document.getElementById("locationFeedStatus");
+      const locValEl = document.getElementById("weatherLocationVal");
+      const wBadge = document.getElementById("weatherSourceBadge");
+      const aBadge = document.getElementById("aqiSourceBadge");
+      const stationValEl = document.getElementById("govAqiStationVal");
+      const aqiSubEl = document.getElementById("aqiSubSource");
+      const bothReady = state.bleConnected && state.locationConnected;
+
+      if (locValEl) locValEl.textContent = feed.placeLabel;
+      if (wBadge) wBadge.textContent = feed.weatherSource;
+      if (aBadge) aBadge.textContent = feed.aqiSource;
+
+      if (statusEl) {
+        if (feed.status === "ready") {
+          statusEl.textContent = `Synced for ${feed.placeLabel} • Station: ${feed.stationName || "Nearby"} • Updated ${feed.lastSync}`;
+        } else if (feed.status === "syncing") {
+          statusEl.textContent = `Fetching live weather, rain & station AQI for ${feed.placeLabel}...`;
+        } else if (feed.status === "requesting") {
+          statusEl.textContent = "Waiting for browser location permission prompt...";
+        } else if (feed.status === "denied") {
+          statusEl.textContent = "Location permission denied. Use the search box below to search any village, town, or city worldwide.";
+        } else {
+          statusEl.textContent = "Allow GPS location or search any village, town, city, or country below.";
+        }
+      }
+
+      if (stationValEl) {
+        if (!bothReady) {
+          stationValEl.textContent = `-- (${!state.bleConnected && !state.locationConnected ? t("missingBoth") : (!state.bleConnected ? t("missingBle") : t("missingLoc"))})`;
+        } else if (feed.status === "ready" && state.latest.aqi !== null) {
+          stationValEl.textContent = `${Math.round(state.latest.aqi)} AQI (${feed.stationName})`;
+        } else {
+          stationValEl.textContent = "--";
+        }
+      }
+
+      if (aqiSubEl) {
+        aqiSubEl.textContent = bothReady
+          ? `${feed.aqiSource} • ${feed.placeLabel}`
+          : (!state.bleConnected && !state.locationConnected ? t("missingBoth") : (!state.bleConnected ? t("missingBle") : t("missingLoc")));
+      }
+    }
+
+    function renderAll() {
+      const { temp, hum, pres, gas, aqi, bat } = state.latest;
+      const { maxTemp, minGas, maxHum, maxAqi } = state.thresholds;
+      const feed = state.locationFeed;
+      const bothReady = state.bleConnected && state.locationConnected;
+      const missingText = !state.bleConnected && !state.locationConnected
+        ? t("missingBoth")
+        : (!state.bleConnected ? t("missingBle") : t("missingLoc"));
+
+      // Update Header Mode Pill & Connection Banner
+      const modePill = document.getElementById("headerModePill");
+      const modeDot = document.getElementById("headerModeDot");
+      const modeText = document.getElementById("headerModeText");
+      const connBanner = document.getElementById("connectionRequiredBanner");
+      const checklistText = document.getElementById("connectionChecklistText");
+      const bannerBleBtn = document.getElementById("bannerBleBtn");
+      const bannerLocBtn = document.getElementById("bannerLocBtn");
+
+      if (bannerBleBtn) bannerBleBtn.textContent = state.bleConnected ? t("bleDone") : t("step1Ble");
+      if (bannerLocBtn) bannerLocBtn.textContent = state.locationConnected ? t("locDone") : t("step2Loc");
+
+      if (bothReady) {
+        if (connBanner) connBanner.style.display = "none";
+        if (modePill) {
+          modePill.style.background = "rgba(16, 185, 129, 0.22)";
+          modePill.style.color = "#a7f3d0";
+          modePill.style.borderColor = "rgba(52, 211, 153, 0.55)";
+        }
+        if (modeDot) {
+          modeDot.style.background = "var(--accent-bright)";
+          modeDot.style.boxShadow = "0 0 8px var(--accent-bright)";
+        }
+        if (modeText) modeText.textContent = t("modeBothReady");
+      } else {
+        if (connBanner) connBanner.style.display = "block";
+        if (checklistText) {
+          checklistText.textContent = `${state.bleConnected ? "✓ Bluetooth" : "○ Bluetooth"}  •  ${state.locationConnected ? "✓ Location" : "○ Location"} — ${missingText}`;
+        }
+        if (modePill) {
+          modePill.style.background = "rgba(251, 191, 36, 0.18)";
+          modePill.style.color = "#fde68a";
+          modePill.style.borderColor = "rgba(251, 191, 36, 0.5)";
+        }
+        if (modeDot) {
+          modeDot.style.background = "var(--amber)";
+          modeDot.style.boxShadow = "0 0 8px var(--amber)";
+        }
+        if (modeText) {
+          modeText.textContent = state.bleConnected
+            ? t("modeAllowLoc")
+            : (state.locationConnected ? t("modeConnectBle") : t("modeConnectBoth"));
+        }
+      }
+
+      if (!bothReady) {
+        document.getElementById("homeTemp").textContent = "-- °C";
+        document.getElementById("homeHum").textContent = "-- %";
+        document.getElementById("homePres").textContent = "-- hPa";
+        document.getElementById("homeGas").textContent = "-- kΩ";
+        document.getElementById("homeAqi").textContent = "--";
+        document.getElementById("homeBat").textContent = "-- %";
+        document.getElementById("headerBatteryText").textContent = "--%";
+        document.getElementById("lastPacketTime").textContent = t("waitingConn");
+        document.getElementById("sensorBusStatus").textContent = missingText;
+
+        const nodeBadge = document.getElementById("nodeOnlineBadge");
+        if (nodeBadge) {
+          nodeBadge.textContent = t("waitingBadge");
+          nodeBadge.className = "badge";
+        }
+
+        ["tempBadge", "humBadge", "presBadge", "gasBadge", "aqiBadge", "batBadge"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.textContent = t("badgeLocked");
+            el.className = "badge";
+          }
+        });
+
+        ["tempSubText", "humSubLimit", "presSubText", "gasSubText", "aqiSubSource", "batSubText"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = missingText;
+        });
+
+        document.getElementById("dewPointVal").textContent = `-- (${missingText})`;
+        document.getElementById("rainProbVal").textContent = `-- (${missingText})`;
+        document.getElementById("rainEtaValue").textContent = missingText;
+        document.getElementById("gasCleanPct").textContent = `-- (${missingText})`;
+        document.getElementById("gasVocPct").textContent = `-- (${missingText})`;
+        document.getElementById("gasSmokePct").textContent = `-- (${missingText})`;
+        document.getElementById("forecastSummaryLine").textContent = `Forecast: ${missingText}`;
+
+        updateLocationFeedUI();
+        evaluateAlerts();
+        if (state.activeView === "realtime") {
+          drawCrosshairGraph();
+        }
+        return;
+      }
+
+      // Both Bluetooth & Location Connected: Render Live Telemetry
+      document.getElementById("homeTemp").textContent = temp !== null ? temp.toFixed(1) + " °C" : "-- °C";
+      document.getElementById("homeHum").textContent = hum !== null ? Math.round(hum) + " %" : "-- %";
+      document.getElementById("homePres").textContent = pres !== null ? Math.round(pres) + " hPa" : "-- hPa";
+      document.getElementById("homeGas").textContent = gas !== null ? Math.round(gas) + " kΩ" : "-- kΩ";
+      document.getElementById("homeAqi").textContent = aqi !== null ? Math.round(aqi) : "--";
+      document.getElementById("homeBat").textContent = bat !== null ? Math.round(bat) + " %" : "-- %";
+      document.getElementById("headerBatteryText").textContent = bat !== null ? Math.round(bat) + "%" : "--%";
+      document.getElementById("lastPacketTime").textContent = new Date().toLocaleTimeString();
+      document.getElementById("sensorBusStatus").textContent = "I2C Active (SDI: 8 / SCK: 9)";
+
+      const nodeBadge = document.getElementById("nodeOnlineBadge");
+      if (nodeBadge) {
+        nodeBadge.textContent = t("onlineBadge");
+        nodeBadge.className = "badge good";
+      }
+
+      document.getElementById("tempSubText").textContent = `BME68X Thermal • Safe < ${maxTemp} °C`;
+      document.getElementById("humSubLimit").textContent = `Relative RH • Max Safe: ${maxHum}%`;
+      document.getElementById("presSubText").textContent = "Barometric • Sea-level ref";
+      document.getElementById("gasSubText").textContent = `MOX Resistance • Safe > ${minGas} kΩ`;
+      document.getElementById("batSubText").textContent = "Power Pack • Live BLE";
+
+      const tempBadge = document.getElementById("tempBadge");
+      if (tempBadge) {
+        const high = temp !== null && temp > maxTemp;
+        tempBadge.textContent = high ? t("badgeHigh") : t("badgeNormal");
+        tempBadge.className = "badge " + (high ? "danger" : "good");
+      }
+
+      const humBadge = document.getElementById("humBadge");
+      if (humBadge) {
+        const high = hum !== null && hum > maxHum;
+        humBadge.textContent = high ? t("badgeAboveLimit") : t("badgeOptimal");
+        humBadge.className = "badge " + (high ? "danger" : "good");
+      }
+
+      const presBadge = document.getElementById("presBadge");
+      if (presBadge) {
+        presBadge.textContent = t("badgeStable");
+        presBadge.className = "badge good";
+      }
+
+      const gasBadge = document.getElementById("gasBadge");
+      if (gasBadge) {
+        const low = gas !== null && gas < minGas;
+        gasBadge.textContent = low ? t("badgeLowRes") : t("badgeCleanAir");
+        gasBadge.className = "badge " + (low ? "danger" : "good");
+      }
+
+      const aqiBadge = document.getElementById("aqiBadge");
+      if (aqiBadge && aqi !== null) {
+        const isHighAqi = Math.round(aqi) > maxAqi;
+        aqiBadge.textContent = isHighAqi ? t("badgePoor") : (Math.round(aqi) <= 50 ? t("badgeGood") : t("badgeModerate"));
+        aqiBadge.className = "badge " + (isHighAqi ? "danger" : "good");
+      }
+
+      const batBadge = document.getElementById("batBadge");
+      if (batBadge) {
+        const lowBat = bat !== null && bat < 20;
+        batBadge.textContent = lowBat ? t("badgeLow") : t("badgeHealthy");
+        batBadge.className = "badge " + (lowBat ? "danger" : "good");
+      }
+
+      if (temp !== null && hum !== null) {
+        const dewPoint = temp - (100 - hum) / 5;
+        document.getElementById("dewPointVal").textContent = dewPoint.toFixed(1) + " °C";
+      }
+      const rainProb = feed.rainProb !== null ? feed.rainProb : (hum !== null ? Math.min(95, Math.max(5, Math.round((hum - 45) * 1.4))) : 0);
+      const rainEta = feed.rainProb !== null ? feed.rainEta : (rainProb > 65 ? "Rain Possible < 1h" : "No Rain Expected");
+      document.getElementById("rainProbVal").textContent = rainProb + " %";
+      document.getElementById("rainEtaValue").textContent = rainEta;
+
+      if (gas !== null) {
+        const cleanPct = Math.max(40, Math.min(98, Math.round((gas / 200) * 92)));
+        const smokePct = Math.max(1, Math.min(45, Math.round(Math.max(0, minGas - gas) * 0.7 + 2)));
+        const vocPct = Math.max(1, 100 - cleanPct - smokePct);
+        document.getElementById("gasCleanPct").textContent = cleanPct + "%";
+        document.getElementById("gasVocPct").textContent = vocPct + "%";
+        document.getElementById("gasSmokePct").textContent = smokePct + "%";
+      }
+
+      if (temp !== null) {
+        document.getElementById("forecastSummaryLine").textContent =
+          `Forecast: +5m: ${(temp + 0.15).toFixed(1)}°C | +15m: ${(temp + 0.35).toFixed(1)}°C | +30m: ${(temp + 0.55).toFixed(1)}°C`;
+      }
+
+      updateLocationFeedUI();
+      evaluateAlerts();
+      if (state.activeView === "realtime") {
+        drawCrosshairGraph();
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      applySelectedLanguage();
+      initGoogleIdentityServices();
+      updateLocationFeedUI();
+
+      const wrap = document.getElementById("graphContainer");
+      if (wrap) {
+        wrap.addEventListener("mousemove", (e) => handleGraphPointer(e.clientX));
+        wrap.addEventListener("mouseleave", clearGraphPointer);
+        wrap.addEventListener(
+          "touchstart",
+          (e) => {
+            if (e.touches && e.touches[0]) handleGraphPointer(e.touches[0].clientX);
+          },
+          { passive: true }
+        );
+        wrap.addEventListener(
+          "touchmove",
+          (e) => {
+            if (e.touches && e.touches[0]) handleGraphPointer(e.touches[0].clientX);
+          },
+          { passive: true }
+        );
+        wrap.addEventListener("touchend", clearGraphPointer);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (state.activeView === "realtime") {
+        drawCrosshairGraph();
+      }
+    });
+  </script>
+</body>
+</html>
