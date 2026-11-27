@@ -6,6 +6,8 @@
   <title>Eco Radar — AI, Bluetooth & LoRa Environmental Telemetry</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin=""></script>
   <style>
     /* =========================================================================
        1. HIGH-CONTRAST ECO RADAR DESIGN TOKENS
@@ -29,7 +31,7 @@
       --border-accent: rgba(52, 211, 153, 0.48);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -1081,7 +1083,46 @@
       background: #17352b;
     }
 
+    .radar-map-wrap {
+      width: 100%;
+      height: 290px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      margin-top: 12px;
+      background: #06131c;
+      position: relative;
+      z-index: 1;
+    }
+
+    .eco-radar-pin {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .eco-dark-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
+    }
+
+    .eco-pin-pulse {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 3px solid #ecfdf5;
+      box-shadow: 0 0 0 7px rgba(16, 185, 129, 0.35), 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0b1a15 !important;
+      color: #f4fffb !important;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+    }
+
     @media (max-width: 680px) {
+      .radar-map-wrap {
+        height: 235px;
+      }
       .pair-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 8px;
@@ -1647,7 +1688,6 @@
         <div class="oauth-grid">
           <div id="gisOfficialButtonWrap" style="display:none;justify-content:center;width:100%;"></div>
           <button type="button" class="btn-oauth" id="continueGoogleBtn" onclick="continueWithProvider('Google')">
-            <!-- Official Google G Brand Logo -->
             <svg class="brand-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.49 12.27c0-.78-.07-1.53-.2-2.25H12v4.26h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.69z" />
               <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A11.99 11.99 0 0 0 12 24z" />
@@ -1657,14 +1697,12 @@
             <span id="googleOAuthLabel">Continue with Google</span>
           </button>
           <button type="button" class="btn-oauth" onclick="continueWithProvider('GitHub')">
-            <!-- Official GitHub Mark Logo -->
             <svg class="brand-logo-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
             </svg>
             <span id="githubOAuthLabel">Continue with GitHub</span>
           </button>
           <button type="button" class="btn-oauth" onclick="continueWithProvider('Apple')">
-            <!-- Official Apple Logo -->
             <svg class="brand-logo-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.87-1.01 2.98 1.07.08 2.16-.54 2.83-1.36z" />
             </svg>
@@ -1784,7 +1822,6 @@
            VIEW 1: HOME & OVERVIEW
            ===================================================================== -->
       <section class="view-section active" id="view-home">
-        <!-- Connection Required Banner -->
         <div class="card" id="connectionRequiredBanner" style="margin-bottom:16px;border-color:rgba(251,191,36,0.55);background:linear-gradient(135deg, rgba(251,191,36,0.12), var(--bg-panel));">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
             <div>
@@ -1803,7 +1840,6 @@
           </div>
         </div>
 
-        <!-- Linked / Google Shared Account Profile Banner -->
         <div class="card" id="googleProfileCard" style="margin-bottom:16px;display:none;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
             <div style="display:flex;align-items:center;gap:12px;">
@@ -2105,6 +2141,21 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-top" style="flex-wrap:wrap;">
+            <span class="card-label">
+              <svg class="icon-svg" style="color:var(--accent-bright);"><use href="#ico-globe" /></svg>
+              <span>Live Node &amp; Station Satellite Radar Map</span>
+            </span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm" onclick="switchMapTileStyle()">Satellite / Street Layer</button>
+              <button type="button" class="btn-sm accent-btn" onclick="requestUserLocationAndTelemetry()">Center My GPS</button>
+              <span class="badge good" id="mapCoordBadge">India View</span>
+            </div>
+          </div>
+          <div class="radar-map-wrap" id="ecoRadarMap"></div>
         </div>
 
         <div id="weatherSourcesFooter" style="margin-top:8px;padding:6px 4px;font-size:0.72rem;color:var(--text-muted);text-align:center;line-height:1.45;">
@@ -2441,14 +2492,10 @@
         authSub: "लाइव पर्यावरण Telemetry देखने के लिए Sign in करें या नया Account बनाएं।",
         loginBtn: "Login करें",
         signupBtn: "Create Account",
-        emailLabel: "Email Address",
-        passLabel: "Password",
-        createPassLabel: "नया Password बनाएं",
         nameLabel: "पूरा नाम (Full Name)",
         continueGoogle: "Google से जारी रखें",
         continueGithub: "GitHub से जारी रखें",
         continueApple: "Apple से जारी रखें",
-        judgeDemoBtn: "Quick Judge Demo (1-Click Access)",
         navHome: "होम और ओवरव्यू (Home)",
         navRealtime: "Real-Time ग्राफ",
         navWeather: "मौसम की स्थिति (Weather)",
@@ -2457,7 +2504,6 @@
         navProfile: "प्रोफ़ाइल (Profile)",
         signOut: "Sign Out करें",
         close: "बंद करें",
-        bleBtn: "1-Tap Bluetooth",
         simHazard: "खतरा टेस्ट (Simulate)",
         modeBothReady: "BLE + Location कनेक्टेड",
         modeAllowLoc: "अब Location अनुमति दें",
@@ -2541,7 +2587,6 @@
         continueBtn: "Login कडे पुढे जा",
         authSub: "थेट पर्यावरण Telemetry पाहण्यासाठी Sign in करा किंवा नवीन Account तयार करा.",
         loginBtn: "Login करा",
-        signupBtn: "Create Account",
         nameLabel: "पूर्ण नाव (Full Name)",
         continueGoogle: "Google सह पुढे जा",
         continueGithub: "GitHub सह पुढे जा",
@@ -2554,19 +2599,10 @@
         navProfile: "प्रोफाइल (Profile)",
         signOut: "Sign Out करा",
         close: "बंद करा",
-        simHazard: "धोका चाचणी (Simulate)",
-        modeBothReady: "BLE + Location जोडलेले",
-        modeAllowLoc: "आता Location परवानगी द्या",
-        modeConnectBle: "आता Bluetooth जोडा",
-        modeConnectBoth: "BLE + Location जोडा",
         connBannerTitle: "आधी Bluetooth जोडा आणि Location परवानगी द्या",
         step1Ble: "1. Bluetooth जोडा",
         step2Loc: "2. Location परवानगी द्या",
-        bleDone: "1. Bluetooth जोडलेले ✓",
-        locDone: "2. Location परवानगी ✓",
         missingBoth: "आधी Bluetooth आणि Location जोडा",
-        missingBle: "आता Bluetooth जोडा",
-        missingLoc: "आता Location परवानगी द्या",
         lblTemp: "तापमान (Temperature)",
         lblHum: "आर्द्रता (Humidity)",
         lblPres: "हवेचा दाब (Pressure)",
@@ -2574,32 +2610,9 @@
         lblAqi: "हवा गुणवत्ता (AQI)",
         lblBat: "नोड बॅटरी (Battery)",
         badgeLocked: "लॉक (Locked)",
-        badgeNormal: "सामान्य",
-        badgeHigh: "जास्त",
-        badgeOptimal: "उत्तम",
-        badgeStable: "स्थिर",
-        badgeCleanAir: "स्वच्छ हवा",
-        badgeGood: "चांगले (Good)",
-        badgeModerate: "मध्यम",
-        badgePoor: "खराब (Poor)",
-        lblPairNode: "तुमचा Eco Radar Node जोडा",
-        linkBtn: "जोडा (Link)",
-        lblNodeStatus: "फील्ड नोड आणि लिंक स्थिती",
-        lblGraphTitle: "Real-Time सेन्सर डेटा आणि AI अंदाज",
-        lblGraphLocked: "Real-Time आलेख लॉक आहे",
         lblWeatherFeedTitle: "Location आधारित हवामान, पाऊस आणि सरकारी AQI",
         allowLocBtn: "Location परवानगी द्या आणि AQI सिंक करा",
-        searchLocBtn: "गाव / शहर शोधा (Search)",
-        lblAtmosTitle: "वातावरण आणि पावसाचा अंदाज",
-        lblDetectedLoc: "निवडलेले ठिकाण (Location)",
-        lblDewPoint: "दवबिंदू (Dew Point)",
-        lblRainProb: "पावसाची शक्यता",
-        lblRainEta: "पावसाची वेळ (ETA)",
-        lblAirCompTitle: "हवेचे घटक विश्लेषण",
-        lblGovAqi: "सरकारी / स्टेशन AQI",
-        lblSerialTitle: "Serial आणि स्ट्रीम मॉनिटर",
-        lblThresholdsTitle: "सुरक्षा इशारा मर्यादा (Thresholds)",
-        lblHelpGuideTitle: "Eco Radar हार्डवेयर मार्गदर्शक"
+        searchLocBtn: "गाव / शहर शोधा (Search)"
       },
       gu: {
         ...BASE_ENGLISH,
@@ -3027,6 +3040,12 @@
     let graphGeometry = null;
     let bleDevice = null;
     let bleCharacteristic = null;
+    let ecoRadarMap = null;
+    let ecoRadarMarker = null;
+    let ecoRadarCircle = null;
+    let ecoRadarTileLayer = null;
+    let ecoMapSatelliteMode = true;
+    let ecoTileErrorCount = 0;
     const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
     const BLE_TELEMETRY_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 
@@ -3060,7 +3079,6 @@
         if (el) el.textContent = val;
       };
 
-      // Pre-login & Auth Screen
       setTxt("selectedLangBadge", `Selected: ${lang.native}`);
       setTxt("langContinueBtn", t("continueBtn"));
       setTxt("authLangPillText", lang.native);
@@ -3074,7 +3092,6 @@
       setTxt("appleOAuthLabel", t("continueApple"));
       setTxt("judgeDemoBtnText", t("judgeDemoBtn"));
 
-      // Drawer & Topbar
       setTxt("drawerCloseBtn", t("close"));
       setTxt("navHomeText", t("navHome"));
       setTxt("navRealtimeText", t("navRealtime"));
@@ -3097,7 +3114,6 @@
       };
       setTxt("headerViewTitle", viewTitleMap[state.activeView] || t("navHome"));
 
-      // Home & Overview Labels
       setTxt("connBannerTitle", t("connBannerTitle"));
       setTxt("lblTemp", t("lblTemp"));
       setTxt("lblHum", t("lblHum"));
@@ -3113,7 +3129,6 @@
       setTxt("lblLoraTx", t("lblLoraTx"));
       setTxt("lblLastPacket", t("lblLastPacket"));
 
-      // Real-Time Graph Labels
       setTxt("lblGraphTitle", t("lblGraphTitle"));
       setTxt("lblGraphSub", t("lblGraphSub"));
       setTxt("lblGraphLockedTitle", t("lblGraphLocked"));
@@ -3125,7 +3140,6 @@
       setTxt("tabMetricGas", "VOC Gas (kΩ)");
       setTxt("tabMetricAqi", `${t("lblAqi").split(" (")[0]} (AQI)`);
 
-      // Weather Conditions Labels
       setTxt("lblWeatherFeedTitle", t("lblWeatherFeedTitle"));
       setTxt("requestLocationBtn", t("allowLocBtn"));
       setTxt("searchLocationBtn", t("searchLocBtn"));
@@ -3140,7 +3154,6 @@
       setTxt("lblTraceVoc", t("lblTraceVoc"));
       setTxt("lblSmokeIdx", t("lblSmokeIdx"));
 
-      // Hardware Reader & Help & Profile Labels
       setTxt("lblSerialTitle", t("lblSerialTitle"));
       setTxt("btnToggleSim", t("btnToggleSim"));
       setTxt("btnClearLog", t("btnClearLog"));
@@ -3315,9 +3328,6 @@
       }
 
       applySelectedLanguage();
-      if ("geolocation" in navigator) {
-        requestUserLocationAndTelemetry();
-      }
     }
 
     function decodeJwtPayload(jwtToken) {
@@ -3580,7 +3590,163 @@
       toggleDrawer(false);
       if (viewName === "realtime") {
         drawCrosshairGraph();
+      } else if (viewName === "weather") {
+        setTimeout(() => {
+          initOrUpdateRadarMap();
+          if (ecoRadarMap) ecoRadarMap.invalidateSize({ animate: false });
+        }, 80);
       }
+    }
+
+    function createRadarTileLayer(useSatellite, useFallback) {
+      if (typeof L === "undefined") return null;
+      const CustomRadarGridLayer = L.GridLayer.extend({
+        createTile: function (coords) {
+          const tile = document.createElement("canvas");
+          const size = this.getTileSize();
+          tile.width = size.x;
+          tile.height = size.y;
+          const ctx = tile.getContext("2d");
+
+          if (useSatellite) {
+            const grad = ctx.createLinearGradient(0, 0, size.x, size.y);
+            grad.addColorStop(0, "#0b241d");
+            grad.addColorStop(0.55, "#133629");
+            grad.addColorStop(1, "#081a15");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size.x, size.y);
+
+            const seed = Math.abs(coords.x * 31 + coords.y * 17 + (coords.z || 1) * 13);
+            ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
+            for (let i = 0; i < 6; i++) {
+              const px = ((seed * (i + 3) * 29) % Math.max(40, size.x - 30)) + 15;
+              const py = ((seed * (i + 7) * 23) % Math.max(40, size.y - 30)) + 15;
+              const r = 14 + ((seed + i * 11) % 26);
+              ctx.beginPath();
+              ctx.arc(px, py, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.strokeStyle = "rgba(167, 243, 208, 0.14)";
+            ctx.lineWidth = 1;
+            const step = size.x / 4;
+            for (let i = 0; i <= 4; i++) {
+              const p = Math.round(i * step) + 0.5;
+              ctx.beginPath();
+              ctx.moveTo(p, 0);
+              ctx.lineTo(p, size.y);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(0, p);
+              ctx.lineTo(size.x, p);
+              ctx.stroke();
+            }
+          } else {
+            ctx.fillStyle = "#e8f3ee";
+            ctx.fillRect(0, 0, size.x, size.y);
+
+            ctx.strokeStyle = "rgba(15, 118, 110, 0.18)";
+            ctx.lineWidth = 1;
+            const step = size.x / 4;
+            for (let i = 0; i <= 4; i++) {
+              const p = Math.round(i * step) + 0.5;
+              ctx.beginPath();
+              ctx.moveTo(p, 0);
+              ctx.lineTo(p, size.y);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(0, p);
+              ctx.lineTo(size.x, p);
+              ctx.stroke();
+            }
+          }
+
+          return tile;
+        }
+      });
+
+      if (useFallback) {
+        return new CustomRadarGridLayer();
+      }
+
+      const tileUrl = useSatellite
+        ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+        : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+      const layer = L.tileLayer(tileUrl, {
+        maxZoom: 19,
+        attribution: useSatellite ? "&copy; Esri World Imagery" : "&copy; OpenStreetMap"
+      });
+
+      layer.on("tileerror", () => {
+        ecoTileErrorCount += 1;
+        if (ecoTileErrorCount >= 4 && ecoRadarMap && ecoRadarTileLayer === layer) {
+          ecoRadarMap.removeLayer(layer);
+          ecoRadarTileLayer = createRadarTileLayer(useSatellite, true);
+          if (ecoRadarTileLayer) ecoRadarTileLayer.addTo(ecoRadarMap);
+        }
+      });
+
+      return layer;
+    }
+
+    function switchMapTileStyle() {
+      ecoMapSatelliteMode = !ecoMapSatelliteMode;
+      ecoTileErrorCount = 0;
+      if (ecoRadarMap && ecoRadarTileLayer) {
+        ecoRadarMap.removeLayer(ecoRadarTileLayer);
+        ecoRadarTileLayer = createRadarTileLayer(ecoMapSatelliteMode, false);
+        if (ecoRadarTileLayer) ecoRadarTileLayer.addTo(ecoRadarMap);
+      }
+      showToast(ecoMapSatelliteMode ? "Radar Map: Satellite View" : "Radar Map: Street View");
+    }
+
+    function initOrUpdateRadarMap() {
+      const mapEl = document.getElementById("ecoRadarMap");
+      if (!mapEl || mapEl.offsetWidth === 0 || mapEl.offsetHeight === 0 || typeof L === "undefined") return;
+
+      const lat = state.locationFeed.lat !== null ? state.locationFeed.lat : 22.9734;
+      const lon = state.locationFeed.lon !== null ? state.locationFeed.lon : 78.6569;
+      const zoomLevel = state.locationFeed.lat !== null ? 14 : 5;
+      const label = state.locationFeed.placeLabel || "India Overview";
+
+      const pinIcon = L.divIcon({
+        className: "eco-radar-pin",
+        html: '<div class="eco-pin-pulse"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+        popupAnchor: [0, -12]
+      });
+
+      if (!ecoRadarMap) {
+        ecoRadarMap = L.map(mapEl, { zoomControl: true }).setView([lat, lon], zoomLevel);
+        ecoRadarTileLayer = createRadarTileLayer(ecoMapSatelliteMode, false);
+        if (ecoRadarTileLayer) ecoRadarTileLayer.addTo(ecoRadarMap);
+        ecoRadarMarker = L.marker([lat, lon], { icon: pinIcon })
+          .addTo(ecoRadarMap)
+          .bindPopup(`<strong>${state.activeNode}</strong><br/>${label}`);
+        ecoRadarCircle = L.circle([lat, lon], {
+          radius: 3500,
+          color: "#34d399",
+          fillColor: "#10b981",
+          fillOpacity: 0.14,
+          weight: 1.5
+        }).addTo(ecoRadarMap);
+      } else {
+        ecoRadarMap.setView([lat, lon], zoomLevel);
+        if (ecoRadarMarker) {
+          ecoRadarMarker.setLatLng([lat, lon]).setIcon(pinIcon).setPopupContent(`<strong>${state.activeNode}</strong><br/>${label}`);
+        }
+        if (ecoRadarCircle) {
+          ecoRadarCircle.setLatLng([lat, lon]);
+        }
+      }
+
+      setTimeout(() => {
+        if (ecoRadarMap) ecoRadarMap.invalidateSize({ animate: false });
+      }, 150);
     }
 
     function selectGraphMetric(metricKey, btnEl) {
@@ -3603,6 +3769,7 @@
       if (headerNode) headerNode.textContent = nodeId;
       if (pairMsg) pairMsg.textContent = "Active Node: " + nodeId;
       syncProfileView();
+      initOrUpdateRadarMap();
       showToast("Active Node: " + nodeId);
     }
 
@@ -3971,7 +4138,6 @@
       const xAt = (idx) => padLeft + (totalPts > 1 ? (idx / (totalPts - 1)) * plotW : 0);
       const yAt = (v) => padTop + (1 - (v - minV) / span) * plotH;
 
-      // Vertical grid lines matching horizontal grid lines
       for (let idx = 0; idx < totalPts; idx++) {
         const vx = xAt(idx);
         ctx.beginPath();
@@ -4005,7 +4171,6 @@
 
       graphGeometry = { points };
 
-      // Solid actual telemetry line
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -4024,7 +4189,6 @@
         ctx.fill();
       });
 
-      // Dashed AI forecast line
       ctx.save();
       ctx.setLineDash([5, 5]);
       ctx.strokeStyle = "#ddd6fe";
@@ -4053,7 +4217,6 @@
       ctx.fillText("+15m", xAt(actuals.length + 1), height - 8);
       ctx.fillText("+30m", xAt(actuals.length + 2) - 12, height - 8);
 
-      // Active crosshair lines & highlight ring
       if (state.hoverIndex !== null && points[state.hoverIndex]) {
         const hp = points[state.hoverIndex];
         ctx.save();
@@ -4153,7 +4316,6 @@
         matches.push(item);
       };
 
-      // 1. OpenStreetMap Nominatim (covers small villages, gram panchayats, tehsils, PIN codes & global towns)
       try {
         const nomUrl =
           `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&q=${encodeURIComponent(query)}`;
@@ -4192,7 +4354,6 @@
         appendSerialLog(`[GEO_SEARCH_NOM_WARN] ${err.message}`);
       }
 
-      // 2. Open-Meteo Global Geocoding fallback / supplement
       try {
         const omGeoUrl =
           `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json`;
@@ -4273,7 +4434,6 @@
       feed.status = "syncing";
       updateLocationFeedUI();
 
-      // 1. Live Weather, Rain Probability & Precipitation via Open-Meteo
       try {
         const weatherUrl =
           `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +
@@ -4334,7 +4494,6 @@
         appendSerialLog(`[GEO_WEATHER_WARN] ${err.message}`);
       }
 
-      // 2. Government / Station AQI via OpenAQ v2 + Open-Meteo AQ fallback
       let stationApplied = false;
       try {
         const openAqUrl =
@@ -4447,6 +4606,12 @@
       if (locValEl) locValEl.textContent = feed.placeLabel;
       if (wBadge) wBadge.textContent = feed.weatherSource;
       if (aBadge) aBadge.textContent = feed.aqiSource;
+      const coordBadge = document.getElementById("mapCoordBadge");
+      if (coordBadge) {
+        coordBadge.textContent =
+          feed.lat !== null && feed.lon !== null ? `${feed.lat.toFixed(3)}°, ${feed.lon.toFixed(3)}°` : "India View";
+      }
+      initOrUpdateRadarMap();
 
       if (statusEl) {
         if (feed.status === "ready") {
@@ -4488,7 +4653,6 @@
         ? t("missingBoth")
         : (!state.bleConnected ? t("missingBle") : t("missingLoc"));
 
-      // Update Header Mode Pill & Connection Banner
       const modePill = document.getElementById("headerModePill");
       const modeDot = document.getElementById("headerModeDot");
       const modeText = document.getElementById("headerModeText");
@@ -4579,7 +4743,6 @@
         return;
       }
 
-      // Both Bluetooth & Location Connected: Render Live Telemetry
       document.getElementById("homeTemp").textContent = temp !== null ? temp.toFixed(1) + " °C" : "-- °C";
       document.getElementById("homeHum").textContent = hum !== null ? Math.round(hum) + " %" : "-- %";
       document.getElementById("homePres").textContent = pres !== null ? Math.round(pres) + " hPa" : "-- hPa";
@@ -4703,6 +4866,8 @@
     window.addEventListener("resize", () => {
       if (state.activeView === "realtime") {
         drawCrosshairGraph();
+      } else if (state.activeView === "weather" && ecoRadarMap) {
+        ecoRadarMap.invalidateSize({ animate: false });
       }
     });
   </script>
