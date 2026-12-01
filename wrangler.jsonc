@@ -1,7 +1,9 @@
 {
-"name": "eco-radar-ai",
-"compatibility_date": "2026-12-01",
-"assets": {
-"directory": "."
-}
+  "name": "eco-radar-ai",
+  "main": "_worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
 }
