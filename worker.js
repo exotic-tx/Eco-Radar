@@ -34,12 +34,11 @@ export default {
           );
         }
 
-        // Latest active Gemini models
+        // Latest active Gemini models (2026)
         const models = [
+          "gemini-3.5-flash-lite",
           "gemini-2.5-flash",
-          "gemini-2.5-flash-lite",
-          "gemini-2.0-flash",
-          "gemini-2.0-flash-lite"
+          "gemini-2.5-flash-lite"
         ];
         let lastError = "";
 
@@ -64,22 +63,22 @@ export default {
           lastError = await res.text();
         }
 
-        // Fallback: Auto-discover an available generateContent model from API key
+        // Auto-discover any working generateContent model from your API key
         const listRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
         );
         if (listRes.ok) {
           const listData = await listRes.json();
-          const validModel = (listData.models || []).find(
+          const candidates = (listData.models || []).filter(
             (m) =>
               Array.isArray(m.supportedGenerationMethods) &&
               m.supportedGenerationMethods.includes("generateContent") &&
               m.name &&
-              m.name.includes("flash")
+              (m.name.includes("flash") || m.name.includes("gemini"))
           );
-          if (validModel) {
+          for (const candidate of candidates) {
             const retryRes = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/${validModel.name}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              `https://generativelanguage.googleapis.com/v1beta/${candidate.name}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
