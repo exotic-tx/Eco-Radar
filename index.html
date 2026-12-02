@@ -3886,8 +3886,12 @@
        13. ECO AI ASSISTANT (AUTOMATIC CLOUDFLARE /api/gemini + SMART FALLBACK)
        ========================================================================= */
     async function callCloudflareGeminiBackend(systemText, contentsArray) {
+      const apiEndpoint =
+        window.location.hostname.endsWith("workers.dev")
+          ? "/api/gemini"
+          : "https://eco-radar-ai.exotic-txq.workers.dev/api/gemini";
       try {
-        const response = await fetch("/api/gemini", {
+        const response = await fetch(apiEndpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
