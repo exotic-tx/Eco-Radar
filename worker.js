@@ -80,7 +80,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    // 1. PUBLIC AUTH CONFIG (Client IDs for Frontend)
+    // 1. PUBLIC AUTH CONFIG
     if (url.pathname === "/api/auth/config" && request.method === "GET") {
       return jsonResponse(
         {
@@ -92,26 +92,25 @@ export default {
       );
     }
 
-    // 2. EMAIL / MOBILE + PASSWORD SIGN UP, LOGIN & SESSION SYNC
+    // 2. EMAIL / MOBILE + PASSWORD SIGN UP, LOGIN & CLOUD SYNC
     if (url.pathname === "/api/account" && request.method === "POST") {
       try {
         if (!env.ECO_USERS) {
-          return jsonResponse({ error: "ECO_USERS KV binding missing." }, 500, corsHeaders);
+          return jsonResponse({ error: "ECO_USERS KV binding missing in wrangler.jsonc." }, 500, corsHeaders);
         }
 
         const body = await request.json();
         const action = body.action;
 
-        // SIGN UP
         if (action === "signup") {
           const name = (body.name || "").trim();
           const email = (body.email || "").trim().toLowerCase();
           const mobile = (body.mobile || "").replace(/\D/g, "").slice(-10);
           const password = body.password || "";
 
-          if (!name || !email || mobile.length !== 10 || password.length < 8) {
+          if (!name || !email || !email.includes("@") || mobile.length !== 10 || password.length < 8) {
             return jsonResponse(
-              { error: "Name, valid Email, 10-digit Mobile Number, aur kam se kam 8-character Password zaroori hai." },
+              { error: "Full Name, valid Email, 10-digit Mobile Number, aur kam se kam 8-character Password zaroori hai." },
               400,
               corsHeaders
             );
@@ -155,13 +154,12 @@ export default {
           return jsonResponse({ ok: true, token, user: safeUser }, 200, corsHeaders);
         }
 
-        // LOGIN (Email OR 10-digit Mobile + Password)
         if (action === "login") {
           const identifier = (body.identifier || body.email || "").trim().toLowerCase();
           const password = body.password || "";
 
           if (!identifier || !password) {
-            return jsonResponse({ error: "Email ya Mobile Number aur Password daalein." }, 400, corsHeaders);
+            return jsonResponse({ error: "Email ya 10-digit Mobile Number aur Password daalein." }, 400, corsHeaders);
           }
 
           const cleanDigits = identifier.replace(/\D/g, "");
@@ -195,7 +193,6 @@ export default {
           return jsonResponse({ ok: true, token, user: safeUser }, 200, corsHeaders);
         }
 
-        // VERIFY SAVED SESSION / SYNC PROFILE
         if (action === "sync" || action === "session") {
           const uid = await verifySessionToken(body.token, env.GEMINI_API_KEY);
           if (!uid) {
@@ -220,7 +217,7 @@ export default {
       }
     }
 
-    // 3. GOOGLE SIGN-IN VERIFICATION (POST /api/auth/google)
+    // 3. GOOGLE SIGN-IN VERIFICATION
     if (url.pathname === "/api/auth/google" && request.method === "POST") {
       try {
         const googleClientId = (env.GOOGLE_CLIENT_ID || "").trim();
@@ -277,7 +274,7 @@ export default {
       }
     }
 
-    // 4. GITHUB OAUTH START (GET /api/auth/github)
+    // 4. GITHUB OAUTH START
     if (url.pathname === "/api/auth/github" && request.method === "GET") {
       const clientId = (env.GITHUB_CLIENT_ID || "").trim();
       if (!clientId) {
@@ -296,7 +293,7 @@ export default {
       return Response.redirect(ghUrl.toString(), 302);
     }
 
-    // 5. GITHUB OAUTH CALLBACK (GET /api/auth/github/callback)
+    // 5. GITHUB OAUTH CALLBACK
     if (url.pathname === "/api/auth/github/callback" && request.method === "GET") {
       try {
         const code = url.searchParams.get("code");
@@ -380,7 +377,7 @@ export default {
       }
     }
 
-    // 6. SECURE GEMINI AI PROXY ROUTE (POST /api/gemini)
+    // 6. SECURE GEMINI AI PROXY ROUTE
     if (url.pathname === "/api/gemini") {
       if (request.method !== "POST") {
         return jsonResponse({ status: "Gemini API Route Active!" }, 200, corsHeaders);
@@ -425,7 +422,7 @@ export default {
       }
     }
 
-    // 7. SERVE STATIC FRONTEND (index.html)
+    // 7. SERVE STATIC FRONTEND
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
