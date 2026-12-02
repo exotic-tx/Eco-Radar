@@ -1967,6 +1967,10 @@
                   <strong>433 MHz Ready (RX: 2 / TX: 1)</strong>
                 </div>
                 <div class="status-row">
+                  <span style="color:var(--text-secondary);">Connected Bluetooth Device</span>
+                  <strong id="connectedBleDeviceName">Not Connected</strong>
+                </div>
+                <div class="status-row">
                   <span style="color:var(--text-secondary);" id="lblLastPacket">Last Telemetry Packet</span>
                   <strong id="lastPacketTime">Waiting for Connection</strong>
                 </div>
@@ -2336,7 +2340,7 @@
               </div>
 
               <p class="card-sub" style="margin-top:6px;">
-                Ask any question in English or Hindi/Hinglish about live sensors, VOC gas, rain/dew point, kisan crop protection, general science/GK, or ESP32-S3 hardware.
+                Ask any question in English or Hindi/Hinglish about live sensors, VOC gas, rain/dew point, kisan crop protection, solar/battery setup, or ESP32-S3 hardware.
               </p>
 
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
@@ -2351,7 +2355,7 @@
                 style="margin-top:14px;background:var(--bg-input);border:1px solid var(--border-strong);border-radius:12px;padding:14px;height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;"
               >
                 <div style="background:rgba(167,139,250,0.14);border:1px solid rgba(196,181,253,0.35);border-radius:10px;padding:10px 12px;font-size:0.86rem;color:var(--text-primary);">
-                  <strong>Eco AI:</strong> Namaste! Main aapka Eco Radar AI Assistant hoon. Mujhse live sensors, kisan salah, ya duniya ka koi bhi bahar ka sawal poochhein!
+                  <strong>Eco AI:</strong> Namaste! Main aapka Eco Radar AI Assistant hoon. Mujhse live sensors, VOC gas, AQI, dew point, barish, kisan salah, ya ESP32-S3 hardware ke baare mein kuch bhi poochhein!
                 </div>
               </div>
 
@@ -2549,6 +2553,7 @@
       activeView: "home",
       activeNode: "ER-NODE-101",
       bleConnected: false,
+      bleDeviceName: "",
       locationGranted: false,
       hasRealBlePacket: false,
       bleDevice: null,
@@ -2995,14 +3000,34 @@
 
       try {
         showToast("Scanning for Eco Radar Bluetooth hardware...");
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [NUS_SERVICE, "environmental_sensing", "battery_service"]
-        });
+        let device = null;
+        try {
+          device = await navigator.bluetooth.requestDevice({
+            filters: [
+              { namePrefix: "Eco" },
+              { namePrefix: "ECO" },
+              { namePrefix: "Radar" },
+              { namePrefix: "ESP32" },
+              { services: [NUS_SERVICE] }
+            ],
+            optionalServices: [NUS_SERVICE, "environmental_sensing", "battery_service"]
+          });
+        } catch (filterErr) {
+          if (filterErr && filterErr.name === "NotFoundError") {
+            device = await navigator.bluetooth.requestDevice({
+              acceptAllDevices: true,
+              optionalServices: [NUS_SERVICE, "environmental_sensing", "battery_service"]
+            });
+          } else {
+            throw filterErr;
+          }
+        }
 
         state.bleDevice = device;
+        state.bleDeviceName = device.name || "EcoRadar-ESP32";
         device.addEventListener("gattserverdisconnected", () => {
           state.bleConnected = false;
+          state.bleDeviceName = "";
           state.bleTxChar = null;
           state.bleRxChar = null;
           appendHardwareLog("[BLE] Disconnected from " + (device.name || "ESP32-S3"));
@@ -3012,7 +3037,7 @@
 
         const server = await device.gatt.connect();
         state.bleConnected = true;
-        appendHardwareLog("[BLE] Connected to " + (device.name || "EcoRadar ESP32-S3"));
+        appendHardwareLog("[BLE] Connected to " + state.bleDeviceName);
 
         try {
           const service = await server.getPrimaryService(NUS_SERVICE);
@@ -3687,11 +3712,12 @@
       const hasData = unlocked && state.hasRealBlePacket;
 
       const banner = document.getElementById("connectionRequiredBanner");
-      const bleStep = state.bleConnected ? "1. Bluetooth: Connected ✓" : "1. Bluetooth: Pending";
+      const bleLabel = state.bleConnected ? `1. Bluetooth: ${state.bleDeviceName || "Connected"} ✓` : "1. Bluetooth: Pending";
       const locStep = state.locationGranted ? "2. Location: Allowed ✓" : "2. Location: Pending";
+      setText("connectedBleDeviceName", state.bleConnected ? (state.bleDeviceName || "EcoRadar BLE") : "Not Connected");
       setText(
         "connChecklistText",
-        `${bleStep} • ${locStep} — ${
+        `${bleLabel} • ${locStep} — ${
           unlocked
             ? (hasData ? "Receiving live Bluetooth hardware telemetry!" : "Connected! Waiting for ESP32-S3 Bluetooth packet...")
             : "Live Bluetooth data unlocks automatically once both are enabled."
