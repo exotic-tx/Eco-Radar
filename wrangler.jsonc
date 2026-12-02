@@ -1,0 +1,16 @@
+{
+  "name": "eco-radar-ai",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "kv_namespaces": [
+    {
+      "binding": "ECO_USERS",
+      "id": "ca1d4f22f0b040328eca2e026da8c276"
+    }
+  ]
+}
