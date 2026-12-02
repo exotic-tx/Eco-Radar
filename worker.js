@@ -18,7 +18,7 @@ export default {
     if (url.pathname === "/api/gemini") {
       if (request.method !== "POST") {
         return new Response(
-          JSON.stringify({ status: "Gemini API Route Active! Send POST request." }),
+          JSON.stringify({ status: "Gemini API Route Active!" }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
       }
@@ -29,12 +29,18 @@ export default {
 
         if (!apiKey) {
           return new Response(
-            JSON.stringify({ error: "GEMINI_API_KEY is missing in Cloudflare Variables and Secrets!" }),
+            JSON.stringify({ error: "GEMINI_API_KEY missing in Cloudflare Variables!" }),
             { status: 500, headers: { "Content-Type": "application/json" } }
           );
         }
 
-        const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+        // Latest active Gemini models
+        const models = [
+          "gemini-2.5-flash",
+          "gemini-2.5-flash-lite",
+          "gemini-2.0-flash",
+          "gemini-2.0-flash-lite"
+        ];
         let lastError = "";
 
         for (const model of models) {
@@ -54,8 +60,42 @@ export default {
               status: 200,
               headers: { "Content-Type": "application/json" }
             });
-          } else {
-            lastError = await res.text();
+          }
+          lastError = await res.text();
+        }
+
+        // Fallback: Auto-discover an available generateContent model from API key
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+        );
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const validModel = (listData.models || []).find(
+            (m) =>
+              Array.isArray(m.supportedGenerationMethods) &&
+              m.supportedGenerationMethods.includes("generateContent") &&
+              m.name &&
+              m.name.includes("flash")
+          );
+          if (validModel) {
+            const retryRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/${validModel.name}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: body.systemInstruction,
+                  contents: body.contents
+                })
+              }
+            );
+            if (retryRes.ok) {
+              const retryData = await retryRes.json();
+              return new Response(JSON.stringify(retryData), {
+                status: 200,
+                headers: { "Content-Type": "application/json" }
+              });
+            }
           }
         }
 
@@ -75,6 +115,6 @@ export default {
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
-    return new Response("Eco Radar Worker active, ASSETS binding missing.", { status: 500 });
+    return new Response("ASSETS binding missing", { status: 500 });
   }
 };
